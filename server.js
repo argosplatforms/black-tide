@@ -14,7 +14,7 @@ const { WebSocketServer } = require('ws');
 const num = (k, d) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d };
 const PORT = num('PORT', 8080), MAX_PLAYERS = Math.min(16, num('MAX_PLAYERS', 8)), MAX_ROOMS = num('MAX_ROOMS', 30), MAX_PER_IP = num('MAX_PER_IP', 24);
 const PROTO = 2, TICK = 50, GRACE = num('GRACE_MS', 15000), KEEP_ROOM = num('KEEP_ROOM_MS', 10 * 60000), BEAT = num('BEAT_MS', 10000), HOST_SILENT = 4000;
-const MAX_MSG = 24 * 1024, MAX_BLOB = 6 * 1024, MAX_EVENT = 2 * 1024, MAX_ROW = 20, MAX_ENTS = 120, MAX_FACTS = 600;
+const MAX_MSG = 24 * 1024, MAX_BLOB = 6 * 1024, MAX_EVENT = 2 * 1024, MAX_ROW = 20, MAX_ENTS = 240, MAX_FACTS = 600;
 
 /* ---------- the game file ---------- */
 const FILE = [process.env.GAME_FILE, 'game.html', 'index.html', 'black-tide.html', '../black-tide.html'].filter(Boolean).map(f => path.resolve(__dirname, f)).find(f => fs.existsSync(f));
@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
 const rooms = new Map(), ips = new Map();
 /* metres per unit of the first two numbers of a row, and how far away each kind still matters */
 const KIND = { p: { u: 4, near: 200, mid: 600, far: 1e9 }, s: { u: .05, near: 300, mid: 700, far: 1e9 }, n: { u: .05, near: 300, mid: 700, far: 1e9 }, f: { u: 4, near: 70, mid: 130, far: 170 } };
-const GAP = [0, 180, 900];                                               // least ms between updates: near, mid, far
+const GAP = [0, 180, 900, 2500];                                               // least ms between updates: near, mid, far
 const goodRow = r => r.length > 2 && r.length <= MAX_ROW + 1 && r.every((x, i) => i === 0 || Number.isInteger(x) && x > -1e8 && x < 1e8);
 const isObj = o => o !== null && typeof o === 'object';
 const safeKey = k => typeof k === 'string' && k.length > 0 && k.length <= 48 && /^[\w:.\- ']+$/.test(k);
@@ -88,10 +88,10 @@ class Room {
     for (const k of force || this.rows.keys()) {
       const r = this.rows.get(k); if (!r || !force && r.own === p.id) continue; const K = KIND[r.kind]; let L = sh.get(k);
       const o = r.kind === 'n' || force ? null : this.players.get(r.own);   // somebody on another map does not exist for him
-      let d = 0; if (o && o.place !== p.place) d = Infinity; else if (me && !force) d = Math.hypot(r.v[0] * K.u - me[0], r.v[1] * K.u - me[1]); else if (!me && !force && r.kind === 'f') continue;
+      let d = 0; if (o && o.place !== p.place) d = r.kind === 'p' ? 5e8 : Infinity; else if (me && !force) d = Math.hypot(r.v[0] * K.u - me[0], r.v[1] * K.u - me[1]); else if (!me && !force && r.kind === 'f') continue;
       if (d > K.far * (L && !L.hid ? 1.12 : 1)) { if (L && !L.hid) { L.hid = 1; L.v = []; gone.push(k) } continue }
       if (L && L.n === r.n) continue;                                      // nothing new from the owner
-      if (L && !L.hid && t - L.t < GAP[d < K.near ? 0 : d < K.mid ? 1 : 2]) continue;
+      if (L && !L.hid && t - L.t < GAP[d < K.near ? 0 : d < K.mid ? 1 : d < 4e8 ? 2 : 3]) continue;
       if (!L || L.hid) sh.set(k, L = { v: [], t: 0, n: 0, idle: 0 });
       let mask = 0; const vals = []; for (let i = 0; i < r.v.length; i++) if (r.v[i] !== L.v[i]) { mask |= 1 << i; vals.push(r.v[i]) }
       L.n = r.n; const age = Math.max(0, t - r.t);
