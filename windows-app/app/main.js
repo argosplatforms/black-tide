@@ -68,9 +68,12 @@ app.on('window-all-closed', () => app.quit());
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null); powerSaveBlocker.start('prevent-display-sleep');
   page = onDisk(); let next = null;
-  protocol.handle(SCHEME, req => {
+  let asked = Date.now();
+  protocol.handle(SCHEME, async req => {
     const u = new URL(req.url);
     if (u.host !== HOST || (u.pathname !== '/' && u.pathname !== '/index.html')) return net.fetch(req, { bypassCustomProtocolHandlers: true });
+    // a reload (F5) asks the site again, so it brings a version that came out while he was playing
+    if (!next && Date.now() - asked > 5000) { asked = Date.now(); try { next = await ask(page.ver, WAIT + 4000) } catch (e) { log('reload:', e.message) } }
     if (next) { page = next; next = null }
     return new Response(page.html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   });

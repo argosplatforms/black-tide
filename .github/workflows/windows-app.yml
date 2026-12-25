@@ -1,0 +1,55 @@
+name: Windows app
+# Builds BlackTide-Setup.exe on a Windows machine at GitHub and puts it under Releases.
+# Runs when something in windows-app changes, or by hand: Actions > Windows app > Run workflow.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['windows-app/**', '.github/workflows/windows-app.yml']
+permissions:
+  contents: write
+concurrency: windows-app
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Put the game inside
+        shell: bash
+        run: |
+          F=$(git ls-files | grep -E '(^|/)game\.html$' | head -1); [ -n "$F" ] || { echo 'game.html is not in the repo'; exit 1; }
+          cp "$F" windows-app/app/game.html
+          node -e "const fs=require('fs'),f='windows-app/app/package.json',p=JSON.parse(fs.readFileSync(f,'utf8'));p.builtAt=Date.now();fs.writeFileSync(f,JSON.stringify(p,null,1))"
+      - name: Build the installer
+        shell: bash
+        working-directory: windows-app
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --x64 --config build.json --publish never
+          ls -la dist/BlackTide-Setup.exe
+      - name: Put it under Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-app >/dev/null 2>&1 || gh release create windows-app --target "$GITHUB_SHA" --title "Black Tide for Windows" --notes "Download BlackTide-Setup.exe and run it. The game updates itself."
+          gh release upload windows-app windows-app/dist/BlackTide-Setup.exe --clobber
+          echo "Download: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/BlackTide-Setup.exe" >> "$GITHUB_STEP_SUMMARY"
+      - name: Does it install and start?
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Start-Process -Wait windows-app/dist/BlackTide-Setup.exe -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Black Tide.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'It did not install' }
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 60
+          $up = -not $p.HasExited
+          $log = Get-Content "$env:APPDATA/Black Tide/log.txt" -ErrorAction SilentlyContinue
+          "Installed: $($exe.FullName)", "Still running after 60 s: $up", $log | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          Get-Process 'Black Tide' -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $up) { throw 'It closed by itself' }

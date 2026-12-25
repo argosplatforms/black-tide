@@ -31,11 +31,20 @@ function loadPage() {
   return page;
 }
 const text = (res, code, s, type = 'text/plain') => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(s) };
+/* ---------- the Windows app: made by GitHub from this repo, kept under its Releases ---------- */
+const APP_URL = process.env.APP_URL || 'https://github.com/argosplatforms/black-tide/releases/download/windows-app/BlackTide-Setup.exe';
+let appOk = 0;
+async function download(res) {
+  if (Date.now() - appOk > 600000) try { const r = await fetch(APP_URL, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000) }); appOk = r.status < 400 ? Date.now() : 0 } catch (e) { appOk = 0 }
+  if (!appOk) return text(res, 503, 'The Windows download is not up yet. Try again a little later. You can play in the browser meanwhile.');
+  res.writeHead(302, { Location: APP_URL, 'Cache-Control': 'no-store' }); res.end();
+}
 const server = http.createServer((req, res) => {
   const p = req.url.split('?')[0];
   if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'GET only');
   if (p === '/health') { let n = 0; for (const r of rooms.values()) n += r.players.size; return text(res, 200, JSON.stringify({ ok: true, rooms: rooms.size, players: n, version: page && page.ver, up: Math.round(process.uptime()) }), 'application/json') }
-  if (p !== '/' && p !== '/index.html') return text(res, 404, 'Nothing here');
+  if (p === '/download') return download(res);
+  if (p !== '/' && p !== '/index.html' && p !== '/play') return text(res, 404, 'Nothing here');
   let g; try { g = loadPage() } catch (e) { g = page }                    // the file is re-read when it changes, no restart needed
   if (!g) return text(res, 500, 'The game file is missing. Put it next to server.js and name it game.html');
   const tag = `"${g.ver}"`, h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
