@@ -6,7 +6,7 @@
 const { app, BrowserWindow, protocol, net, shell, Menu, powerSaveBlocker } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const SITE = (!app.isPackaged && process.env.BT_SITE) || 'https://black-tide-ay5b.onrender.com';
-const HOST = new URL(SITE).host, SCHEME = new URL(SITE).protocol.slice(0, -1), WAIT = 3500;
+const HOST = new URL(SITE).host, SCHEME = new URL(SITE).protocol.slice(0, -1), WAIT = 1500;
 
 // the real graphics card, not the one built into the processor
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
     const u = new URL(req.url);
     if (u.host !== HOST || (u.pathname !== '/' && u.pathname !== '/index.html')) return net.fetch(req, { bypassCustomProtocolHandlers: true });
     // a reload (F5) asks the site again, so it brings a version that came out while he was playing
-    if (!next && Date.now() - asked > 5000) { asked = Date.now(); try { next = await ask(page.ver, WAIT + 4000) } catch (e) { log('reload:', e.message) } }
+    if (!next && Date.now() - asked > 5000) { asked = Date.now(); try { next = await ask(page.ver, 6000) } catch (e) { log('reload:', e.message) } }
     if (next) { page = next; next = null }
     return new Response(page.html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   });
