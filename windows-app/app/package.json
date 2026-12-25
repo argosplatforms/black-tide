@@ -1,0 +1,9 @@
+{
+ "name": "black-tide",
+ "productName": "Black Tide",
+ "version": "1.0.0",
+ "description": "Black Tide",
+ "author": "Noah",
+ "main": "main.js",
+ "builtAt": 0
+}

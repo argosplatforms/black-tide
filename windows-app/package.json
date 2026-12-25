@@ -1,0 +1,7 @@
+{
+ "name": "black-tide-windows",
+ "private": true,
+ "version": "1.0.0",
+ "description": "Builds BlackTide-Setup.exe",
+ "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
+}
