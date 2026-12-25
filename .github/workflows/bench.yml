@@ -1,0 +1,14 @@
+name: Boot timing
+on: {push: {branches: [boot-timing]}}
+permissions: {contents: read}
+jobs:
+  time:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: {run: {shell: bash, working-directory: bench}}
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm install --no-audit --no-fund && node node_modules/electron/install.js
+      - run: |
+          bash runs.sh
+        env: {X: 1}
