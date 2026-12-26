@@ -1,5 +1,5 @@
 // Debug only: a camera that goes round everything that was given a new body, one after the other. Not in the website or the app.
-//   F7 or the button in the debug menu: on and off.   ] next   [ back   \ a quarter of the speed   J frightens the animal it is looking at
+//   F7 or the button in the debug menu: on and off.   period = next   comma = back   [ and ] slow and full speed (anim_debug.js)   J frightens the animal it is looking at
 //   Each animal is visited where it lives; every old stone and every landmark where it stands.
 import { HOMES, BiomeWildlifeRegistry } from './wildlife.js';
 import { clamp, lerp } from './util.js';
@@ -10,7 +10,7 @@ export function makeShowcase(x){let on=false,i=0,t=0,L=null,slow=false,a=null,ax
   const go=d=>{L??=list();i=(i+d+L.length)%L.length;t=0;a=null;w8=0;x.say((i+1)+' of '+L.length+': '+L[i].n+', '+L[i].isl)};
   const put=(X,Y,Z,f,d,h,dt)=>{const px=X+S(f)*d,pz=Z+C(f)*d,g=Math.max(x.world.heightAt(px,pz),0)+.35;x.camera.position.set(px,Math.max(g,Y+h),pz);x.camera.lookAt(X,Y,Z);x.camera.updateMatrixWorld()};
   return{get on(){return on},get k(){return slow?.25:1},toggle(){on=!on;if(on)go(0);else{slow=false;x.say('Showcase off')}return on},next:()=>on&&go(1),back:()=>on&&go(-1),slow(){slow=!slow;x.say(slow?'Quarter speed':'Normal speed')},
-    key(e){if(e.code=='F7'){e.preventDefault();this.toggle();return true}if(e.code=='Backslash'){this.slow();return true}if(!on)return false;if(e.code=='BracketRight')go(1);else if(e.code=='BracketLeft')go(-1);else if(e.code=='KeyJ'&&a)x.wild().scare(a.x,a.z,30);else return false;return true},
+    key(e){if(e.code=='F7'){e.preventDefault();this.toggle();return true}if(!on)return false;if(e.code=='Period')go(1);else if(e.code=='Comma')go(-1);else if(e.code=='KeyJ'&&a)x.wild().scare(a.x,a.z,30);else return false;return true},
     /** after the game has set its own camera. real: seconds on the clock, not slowed */
     cam(real){if(!on)return;t+=real;const q=L[i];if(q.k!='animal'){put(q.x,q.y,q.z,q.f+.55*S(t*.22)+(t>12?(t-12)*.12:0),q.r*(1.25+.25*C(t*.3)),1.1+.8*S(t*.25),real);if(t>18)go(1);return}
       const w=x.wild(),I=x.world.islands.find(k=>k.name==q.isl);if(a&&(a.dead||a.isl!=q.isl||!w.L.includes(a)))a=null;if(!a){w8+=real;const f=w.L.filter(b=>b.sp.id==q.id&&!b.dead&&!b.hold&&(b.isl==q.isl||q.isl==null));if(f.length){a=f[0];ax=a.x;ay=a.y;az=a.z;t=0}else{put(I.x,Math.max(0,x.world.heightAt(I.x,I.z))+4,I.z,w8*.3,26,9,real);if(w8>14)go(1);return}}

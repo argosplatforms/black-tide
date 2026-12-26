@@ -8,7 +8,7 @@ const sat=x=>x<0?0:x>1?1:x,lerp=(a,b,t)=>a+(b-a)*t;
 const L={walk:.066,run:.132,sprint:.166,crouch:.015,shift:.014,scuff:.044,jump:.08,skid:.09,dodge:.1,hand:.05,foot:.036,stroke:.075,kick:.022,grip:.03,whoosh:1};
 const db=d=>Math.pow(10,d/20),CW=db(-18),CR=db(-14),CS=db(-12.5),CB=db(-12);
 /** the clothes: [soft one for each step, big one for landings and hard stops] */
-const WEAR={cloth:['cloth','clothBig'],hide:['hide','hideBig'],mail:['mail','mailBig'],plate:['plate','plateBig']};
+const WEAR={cloth:['cloth','clothBig'],hide:['hide','hideBig'],mail:['cloth','mailBig'],plate:['hide','plateBig']}/* plates and rings speak when he lands or stops hard, not with every step: that sounded like bones */;
 const BODY={cq:'plate',ir:'plate',dr:'plate',co:'mail',lb:'hide',ni:'hide'},ROLE={drowned:'hide',brute:'hide',navy:'cloth'};
 const HARD=/^(deck|wood|dock|room|stone|rock|metal|roof)$/,GRAB=['grabRock','grabWood','grabRope','grabRock'];
 /* weapons: how heavy the grip, what the draw is made of */

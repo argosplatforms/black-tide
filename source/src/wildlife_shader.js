@@ -23,22 +23,25 @@ float ease(float x){return x*x*(3.-2.*x);}
 const QUAD=HEAD+`uniform vec4 uH,uN,uF,uS,uOw,uOr,uD,uP,uTr,uX,uJ;float gB,gR,gF,gL,gS;
 /* the trunk: flexed, pitched, rolled, bent into the turn. Hips and shoulders go through it too, the legs hang from them */
 vec3 B(vec3 p){float s=clamp(p.z/uX.x,-1.5,1.5);p.y+=gF*uX.x*(.20-.36*s*s);p.z-=gF*uX.x*.17*s;p.x+=iC.x*uX.x*.20*s*s+gS;vec2 q=p.zy,m=vec2(0.);ro(q,m,vec2(0.,uH.y),gR);p.zy=q;q=p.xy;ro(q,m,vec2(0.,uH.y),gL);p.xy=q;p.y+=gB;return p;}
-void rig(inout vec3 p,inout vec3 n){float g=iA.z,am=iA.y,ph=iA.x,F=ph*6.28318,sd=iB.x,w0=clamp(1.-g,0.,1.),w2=clamp(g-1.,0.,1.),w1=1.-w0-w2,bh=br(iB.w);
- gB=am*(w0*uD.z*cos(F*2.)-w1*uTr.w*cos(F*2.+.4)+w2*uD.w*sin(F+.6))-iC.z*uX.y;gR=am*(w0*.014*sin(F*2.+.8)+w2*.095*sin(F+2.2))-iC.z*.05;gF=am*w2*uX.w*sin(F-.5)+iC.z*.25;gL=am*uX.z*(w0*sin(F)+.35*w1*sin(F))-iC.x*am*.12*(w1+w2);gS=am*w0*uX.z*.30*uH.y*sin(F+.3)+(1.-am)*.012*uH.y*sin(uTime*.45+sd*30.);
+void rig(inout vec3 p,inout vec3 n){float g=iA.z,am=iA.y,ph=iA.x,F=ph*6.28318,sd=iB.x,w0=clamp(1.-g,0.,1.),w2=clamp(g-1.,0.,1.),w1=1.-w0-w2,bh=iB.w<0.?0.:br(iB.w);
+ /* dead: li 0..1 (a little past it while the legs still swing), sg the side that is up. Nothing holds the legs, the tail and the ears any more */
+ float lv=max(0.,-iB.w),sg0=lv>1.5?-1.:1.,li=lv>1.5?lv-2.:lv,al=1.-min(li*3.,1.);
+ gB=am*(w0*uD.z*cos(F*2.)-w1*uTr.w*cos(F*2.+.4)+w2*uD.w*sin(F+.6))-iC.z*uX.y;gR=am*(w0*.014*sin(F*2.+.8)+w2*.095*sin(F+2.2))-iC.z*.05;gF=am*w2*uX.w*sin(F-.5)+iC.z*.25;gL=am*uX.z*(w0*sin(F)+.35*w1*sin(F))-iC.x*am*.12*(w1+w2);gS=am*w0*uX.z*.30*uH.y*sin(F+.3)+(1.-am)*al*.012*uH.y*sin(uTime*.45+sd*30.);
  if(aK.x>1.5&&aK.x<2.5){bool fr=aK.z>1.5;int i=int(aK.z+.5);vec2 H=fr?uH.zw:uH.xy,K=fr?uN.zw:uN.xy,Ft=fr?uF.zw:uF.xy;vec4 oT=vec4(0.,.5,.5,1.);float of=w0*uOw[i]+w1*oT[i]+w2*uOr[i],d=w0*uD.x+w1*uTr.z+w2*uD.y,S=(w0*uS.x+w1*uTr.x+w2*uS.y)*am,lf=(w0*uS.z+w1*uTr.y+w2*uS.w)*am,f=fract(ph+of);vec2 T=Ft;float sw=0.,q0=0.;
   if(f<d){float u=f/d;T.x+=S*(.5-u);T.y-=.006*uH.y*sin(u*3.14159)*am;}else{q0=(f-d)/(1.-d);sw=swl(q0);T.x+=S*(-.5+sws(q0));T.y+=lf*sw;}
   /* a kick: both hind legs straight out behind */if(!fr&&iC.y<0.){T=mix(T,H+vec2(-uH.y*1.06,-uH.y*.05),-iC.y);sw=0.;}
-  /* one hind leg rests now and then */if(!fr&&am<.05){float r=smoothstep(.55,.75,sin(uTime*.11+sd*40.+aK.z*3.14159));T.x+=.05*uH.y*r;T.y+=.035*uH.y*r;}
+  /* one hind leg rests now and then */if(!fr&&am<.05){float r=al*smoothstep(.55,.75,sin(uTime*.11+sd*40.+aK.z*3.14159));T.x+=.05*uH.y*r;T.y+=.035*uH.y*r;}
+  if(li>0.){float v=sin(sd*50.+aK.z*2.3);bool top=(p.x*sg0)>0.;T=mix(T,Ft+uH.y*vec2(fr?.10+.10*v:-.13+.09*v,top?.17+.05*v:.09),li);sw=0.;}
   vec3 h3=B(vec3(p.x,H.y,H.x));float dn=clamp((H.y-p.y)/H.y,0.,1.);vec2 Hb=h3.zy,a0=K-H,b0=Ft-K;float Lu=length(a0),Ll=length(b0);vec2 D=T-Hb;float l=min(length(D),(Lu+Ll)*.997);float ba=atan(D.x,-D.y),a=acos(clamp((Lu*Lu+l*l-Ll*Ll)/(2.*Lu*l),-1.,1.))*(fr?1.:-1.),tu=ba+a;vec2 Kn=Hb+Lu*vec2(sin(tu),-cos(tu));vec2 E=Hb+D/max(length(D),1e-4)*l-Kn;float tl=atan(E.x,-E.y),du=tu-atan(a0.x,-a0.y),dl=tl-atan(b0.x,-b0.y);
-  vec2 q=p.zy,m=n.zy,q1=q,m1=m,q2=q,m2=m;ro(q1,m1,H,du);q1+=Hb-H;ro(q2,m2,K,dl);q2+=Kn-K;if(aK.w>.5){q2=q;m2=m;/* the hoof trails, then reaches */ro(q2,m2,Ft,dl*.35*(1.-sw)-sw*1.15*(1.-q0)+sw*.25*q0);q2+=Kn+E-Ft;}q=mix(q1,q2,aK.y);m=mix(m1,m2,aK.y);p.x+=(h3.x-p.x)*(1.-dn)*(1.-dn);p.zy=q;n.zy=m;return;}
+  vec2 q=p.zy,m=n.zy,q1=q,m1=m,q2=q,m2=m;ro(q1,m1,H,du);q1+=Hb-H;ro(q2,m2,K,dl);q2+=Kn-K;if(aK.w>.5){q2=q;m2=m;/* the hoof trails, then reaches */ro(q2,m2,Ft,dl*.35*(1.-sw)-sw*1.15*(1.-q0)+sw*.25*q0);q2+=Kn+E-Ft;}q=mix(q1,q2,aK.y);m=mix(m1,m2,aK.y);p.x+=(h3.x-p.x)*(1.-dn)*(1.-dn);/* the leg on the upper side sinks across the other one */if(li>0.)p.x-=sg0*li*uH.y*((p.x*sg0)>0.?.20:.02)*dn*dn;p.zy=q;n.zy=m;return;}
  vec2 q=p.zy,m=n.zy;
  if(aK.x<1.5||aK.x>6.5){float w=aK.y,hd=aK.w;
-  if(aK.x>6.5){float chew=smoothstep(.45,.9,iA.w)*(.5-.5*cos(uTime*8.4+sd*40.))*.16*step(fract(uTime*.12+sd*3.),.78);ro(q,m,uJ.xy,-(max(iC.y,0.)+chew));p.zy=q;n.zy=m;}
-  else if(aK.z!=0.){float e=abs(aK.z),sg=sign(aK.z),t=tw(.23,sd*9.+sg*.31,46.)*(1.-iB.z);p.z-=e*(.55*t+.75*am*w2-.18*iB.z);p.y-=e*(.35*am*w2);p.x+=sg*e*(.25*t-.2*iB.z);}
+  if(aK.x>6.5){float chew=al*smoothstep(.45,.9,iA.w)*(.5-.5*cos(uTime*8.4+sd*40.))*.16*step(fract(uTime*.12+sd*3.),.78);ro(q,m,uJ.xy,-(max(iC.y,0.)+chew));p.zy=q;n.zy=m;}
+  else if(aK.z!=0.){float e=abs(aK.z),sg=sign(aK.z),t=al*tw(.23,sd*9.+sg*.31,46.)*(1.-iB.z);p.z-=e*(.55*t+.75*am*w2-.18*iB.z);p.y-=e*(.35*am*w2);p.x+=sg*e*(.25*t-.2*iB.z);}
   /* ribs */if(w<.4){float r=exp(-pow((p.z/uX.x-.15)*1.9,2.))*(1.-w*2.5);p.x*=1.+(.030+.03*RUF)*bh*r;p.y-=(.016+.012*RUF)*bh*r*uH.y*smoothstep(uH.y,uH.y*.7,p.y);}
   q=p.zy;m=n.zy;float lag=am*(w0*.045*sin(F*2.-.9)+w1*.03*sin(F*2.-.8)-w2*.13*sin(F+1.25)),A=(iA.w+lag)*w*w*(3.-2.*w);
   if(hd>0.)ro(q,m,uP.zw,(iA.w*.42+lag*1.3)*hd);ro(q,m,uP.xy,-A);p.zy=q;n.zy=m;vec2 h=vec2(p.x,p.z),hn=vec2(n.x,n.z);ro(h,hn,vec2(0.,uP.x),-(iB.y+iC.x*.25*am)*w*w);p.xz=h;n.xz=hn;}
- else if(aK.x>4.5&&aK.x<5.5){float w=aK.y,fl=tw(.16,sd*5.,17.)*2.2+tw(.37,sd*11.,13.);p.x+=(sin(uTime*1.3+sd*40.-w*1.6)*.06+fl*.17*(1.-g*.4)+iC.x*.35+am*w0*.08*sin(F-1.4-w*1.3))*w*uJ.w;p.z-=(w1*.22+w2*.50)*am*w*uJ.w;p.y+=((w1*.16+w2*.50)*am*w*w+iB.z*w*uJ.z*(1.-w*.25))*uJ.w+am*w2*w*.10*uJ.w*sin(F-1.9-w*1.5);}
+ else if(aK.x>4.5&&aK.x<5.5){float w=aK.y,fl=al*(tw(.16,sd*5.,17.)*2.2+tw(.37,sd*11.,13.));p.x-=sg0*li*w*w*.30*uJ.w;p.y-=li*w*w*.12*uJ.w;p.x+=(al*sin(uTime*1.3+sd*40.-w*1.6)*.06+fl*.17*(1.-g*.4)+iC.x*.35+am*w0*.08*sin(F-1.4-w*1.3))*w*uJ.w;p.z-=(w1*.22+w2*.50)*am*w*uJ.w;p.y+=((w1*.16+w2*.50)*am*w*w+iB.z*w*uJ.z*(1.-w*.25))*uJ.w+am*w2*w*.10*uJ.w*sin(F-1.9-w*1.5);}
  p=B(p);vec2 a=n.zy,b=vec2(0.);ro(b,a,vec2(0.),gR);n.zy=a;a=n.xy;b=vec2(0.);ro(b,a,vec2(0.),gL);n.xy=a;}
 `;
 const CRAWL=HEAD+`uniform vec4 uC,uS,uJ,uQ;/* uC: swing, waves along it, crab bounce, sideways gait; uS: stride,lift,duty,legs; uJ: jaw hinge z,y; uQ: neck z,y, half length, where the tongue starts */

@@ -112,8 +112,8 @@ export class Audio{
   setMusicVolume(v){this.mv=sat(num(+v,1));try{this._mix(.2)}catch(e){}}
   setMusic(b){this.music=!!b;if(!b)this.tune=null;try{this._mix(.5)}catch(e){}}
   _mix(k,ambOnly){const c=this.ctx;if(!c)return;const s=this.sc,t=c.currentTime,to=(p,v)=>p.setTargetAtTime(v,t,k),A=this.amb,calm=1-s.storm01*.6,rain=s.rain01<0?s.storm01:s.rain01,ins=s.place=='open'?1:s.place=='cave'?.3:.38,dry=1-s.under01;
-    const L={sea:(.035+.085*s.sea01+.08*s.storm01*s.sea01)*ins,lap:.065*s.sea01*(1-s.storm01)*(1-.6*s.speed01)*ins,surf:.2*s.beach01*ins*(1+.5*s.storm01),wash:.14*s.speed01**1.4*ins,wind:(.015+.19*s.wind01)*(1-.35*s.speed01)*ins+.05*s.speed01*s.wind01,gale:.46*s.storm01**1.6*ins,rain:.32*rain**1.3*(ins<1?.45:1),draft:.42*s.draft01,rig:.11*s.wind01*s.speed01*ins+.06*s.storm01**2*s.sea01*ins,luff:.3*s.luff01,
-      town:.21*s.town01*calm*(1-.55*s.night01)*(ins<1?.5:1),tavern:.27*s.tavern01,night:.075*s.night01*Math.max(s.town01,s.jungle01*.8)*calm*ins,jungle:.18*s.jungle01*calm*(1-.35*s.night01)*ins,fire:.2*s.fire01,under:.4*s.under01};
+    const L={sea:(.035+.085*s.sea01+.08*s.storm01*s.sea01)*ins,lap:.065*s.sea01*(1-s.storm01)*(1-.6*s.speed01)*ins,surf:.2*s.beach01*ins*(1+.5*s.storm01)*(1-Math.min(1,s.town01*1.6))/* the swash of a beach in the middle of a town sounded like somebody breathing out, again and again */,wash:.14*s.speed01**1.4*ins,wind:(.015+.19*s.wind01)*(1-.35*s.speed01)*ins*(1-.9*Math.min(1,s.town01*1.6))+.05*s.speed01*s.wind01,gale:.46*s.storm01**1.6*ins,rain:.32*rain**1.3*(ins<1?.45:1),draft:.42*s.draft01,rig:.11*s.wind01*s.speed01*ins+.06*s.storm01**2*s.sea01*ins,luff:.3*s.luff01,
+      town:0,/* eight seconds of voices, round and round: gone. The town speaks through the people and trades in it, see _life() */tavern:.27*s.tavern01,night:.075*s.night01*Math.max(s.town01,s.jungle01*.8)*calm*ins,jungle:.18*s.jungle01*calm*(1-.35*s.night01)*ins,fire:.2*s.fire01,under:.4*s.under01};
     for(const n in L){const v=L[n]*(n=='under'?1:dry);if(!A[n]){if(v<.002)continue;if(!this.lb[n]){this._askLoop(n);continue}const q=c.createBufferSource(),g=c.createGain();q.buffer=this.lb[n];q.loop=true;g.gain.value=0;q.connect(g);g.connect(n=='under'?this.n.out:this.n.amb);q.start(0,q.buffer.duration*this.R());A[n]=g}to(A[n].gain,v)}
     if(ambOnly)return;to(this.n.mus.gain,this.music&&!this.jamOn?.43*(this.mv??.7)*(1-.65*s.storm01):0);to(this.n.duck.gain,s.paused?.1:1);to(this.n.out.gain,this.vol**1.4);to(this.n.water.frequency,20000*(520/20000)**Math.min(1,s.under01));
     const pl=s.place=='open'&&s.tavern01>.4?'room':s.place;if(pl!=this._pl){this._pl=pl;for(const q in this.n.cv)this.n.cv[q].i.gain.setTargetAtTime(q==pl?1:0,t,.15)}}
@@ -170,7 +170,7 @@ export class Audio{
   _life(){const s=this.sc,R=this.R,c=this.ctx;if(!c||c.state!='running'||s.paused||s.under01>.3)return;const p=(n,v,d)=>this.play(n,{vol:v,dist:d,pan:R()*1.8-.9,rate:.92+R()*.16});
     if(s.jungle01>.2){if(R()<.05*s.jungle01&&s.night01<.5)p(R()<.8?'bird':R()<.6?'parrot':'monkey',.7,14+R()*40);if(R()<.03*s.jungle01&&s.night01>.4)p('frog',.8,10+R()*25)}
     if(s.tavern01>.3&&R()<.07)p(['mug','mugDown','laugh','sit','coinOne','mug','groan','cheer'][R()*(R()<.12?8:6)|0],.5,8+R()*10);
-    if(s.town01>.35&&s.storm01<.6){if(R()<.022)p(s.night01>.5?'laugh':['hammer','crateDrop','doorClose','hammer','saw','laugh','coins'][R()*7|0],.55,28+R()*45)}
+    if(s.town01>.35&&s.storm01<.6){if(R()<.030)p(s.night01>.5?'laugh':['hammer','crateDrop','doorClose','hammer','saw','laugh','coins'][R()*7|0],.55,28+R()*45)}
     if(s.fire01>.4&&R()<.03)p('fuse',.4,5)}
   /** background music: a tune or half of one, thinly scored, then a long breath of plain sea */
   _music(ahead=1.8){const c=this.ctx,s=this.sc;if(!c||!this.music||this.jamOn||s.paused||(c.state!='running'&&!this.inj)){this.tune=null;return}if(!bankReady(this,['gtr','fid','reed','flu']))return;const R=this.R;

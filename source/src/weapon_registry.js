@@ -9,7 +9,7 @@ import { ARM_GRIPS, geo } from './arms.js';
  * draw   seconds: hand to the hilt, out of the sheath, to the hold (put away: the same backwards)
  * two    left fist: how far below the right one (m), and the least when the arm runs out
  * heft   how heavy it sounds and moves in the hand     staggerPower  how hard it throws people about     bite  how long a blow stands still in what it hits     cut  chance that a killing blow takes something off
- * poise  how much of a man's stand one plain blow takes (1 = he is on his knees); a big one takes 1.6 times that. From .3 on it also fells anybody under half his strength (stagger.js)
+ * poise  not used by plain blows any more: no swing brings a man to his knees or holds him. Only the finisher on E does (finish.js)
  * audio  swing and hit families of audio.js
  * mount  at: 'hip' | 'back' | 'sling' | 'sash' | 'none'. side 1 left hip, -1 right hip.  o: the grip on the body (bind pose, m)  y: the way the point goes  x: the way the edge looks
  *        p pivot along the blade  gr room for the guard  sk how heavy it hangs (1 a sword, less = slower)  dm its damping

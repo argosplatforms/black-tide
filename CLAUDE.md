@@ -10,7 +10,8 @@ A third-person pirate game in Three.js. One self-contained `game.html`, played o
 | `source/brand/` | crest, lettering, icons, and the scripts that draw them (`crest.py`, `word.py`) |
 | `source/build.mjs` | `cd source && npm install && npm run build` writes `game.html` (website and app, no debug menu) and `source/black-tide.html` (with debug menu) |
 | `game.html` | the built game. Never edit by hand |
-| `source/src/showcase.js` | debug only: F7 goes round every animal, statue and landmark, `]` `[` next and back, `\` quarter speed |
+| `source/src/showcase.js` | debug only: F7 goes round every animal, statue and landmark, `.` `,` next and back |
+| `source/src/anim_debug.js` | debug only: `[` a tenth of the speed, `]` full speed, `P` stop and one picture further, `\` lines (bones, sockets, the edge's path, hulls), F9 finishers |
 | `server.js` | hands out the page, runs the shared world, `/download`, `/play`, `/health` |
 | `windows-app/`, `.github/workflows/windows-app.yml` | the app and its installer. Rebuilt only when these change |
 
@@ -25,21 +26,32 @@ A push to `main` puts the game live: Render serves the new `game.html`, and the 
 - `BlackTide-Setup.exe` always lets the player choose drive and folder (`oneClick:false`, `allowToChangeInstallationDirectory:true`). Never a silent install to C:.
 
 **Camera and dialogue**
+- Weapon and clothes shops show the captain himself, standing in the shop (`shopFig`), no second figure.
 - Talking to anybody never zooms or changes the view: quest givers, vendors, shopkeepers, tavern keepers, encounters.
 - Quests are offered with `Accept` and `Decline`.
 
 **Weapons and bodies**
 - Weapons are drawn and put away only by their own key. No timers.
 - A weapon does not turn until it has left its sheath along the sheath's axis (extraction >= 1.0). Putting away: line up first, then slide in.
-- Greatsword and two-handed axe hang on the right upper back, over the cloak.
+- Greatsword and two-handed axe hang bare (no sheath, no strap) and flush on the right upper back, UNDER the cloak (`human_back.js`: `cover()` keeps the cloth outside). The right arm draws over the shoulder along the blade.
+- No swing, however heavy, staggers anybody: a hit is a short flinch (`stun` 0.14 s at most), the last blow of a chain has no lock. Only the finisher on E brings a man to his knees (`finish.js`).
 - With a one-handed weapon out, the other arm hangs relaxed at the side, never on the hip.
 - Cutting edges lead the swing (dot > 0.92).
 - Hands, gauntlets, cloaks, sails and buildings do not pass through each other.
+
+**Moving**
+- Nothing is climbed, vaulted or leaped over by itself. Only Space does it (`spaceMove`, `gapLeap`).
+- W is a real walk (2.5 m/s, `GT` in `human_move.js`), Shift a sprint. Running costs breath only while somebody is after him (`P.hunted`); with a weapon out in a fight W is quicker.
+- One way to swim, no fast swimming.
+- He lands just inside the nearest rail of a ship (`landOn`), and tops out of a ladder over its outer edge.
 
 **World**
 - Mostly sunny: 80 to 85 % clear, storms rare and short.
 - No lifeless ships except the beached wreck and the Lantern's bow. Invaders come on real ships, the undead dig themselves out.
 - Real money only ever buys looks.
+- Plain chests stay where they are, open, when emptied. Rare kinds have handles and are carried off and turned in (`RARE` in `main.js`).
+- Fish never above the water and never in the shallows.
+- Every hull is solid from outside for crates in the air (`hullBounce`).
 
 **Speed**
 - No garbage per frame in loops; reuse vectors, pool objects.
@@ -108,7 +120,7 @@ One entry in `ZONES`: `{ when:e=>..., draft, rock, ev:[{ bank:['bats'], every:[9
 // planes D H W R (from the right), b h d V (from the left), O down, U up, or { w, u, arc }
 registerChain('glaive', { like:'heavy', blows:[
   { cut:'W', t:[woundUp,hitFrom,hitTo,sweepEnd,nextFrom,length], two:true, f:'R', step:.6, th:[-112,92], snd:.29 }, ...], dash:{...}, heavy:{...} })
-registerWeapon('glaive', { like:'greatsword', style:'glaive', poise:.45 })   // poise 1 = one blow puts a man on his knees
+registerWeapon('glaive', { like:'greatsword', style:'glaive', poise:.45 })   // poise: not used by plain blows
 registerExecution({ id:'x', name:'..', front:1, kneel:1, arms:['axe'], two:['axe'], dur:2.4, kill:1.0, dist:1.1,
   events:[[1.0,'slash',{ limb:'neck', blood:1, slow:1 }]], a:[..], v:[..], W:[..], rel:{ t:1.1, kind:'fall' } })
 ```

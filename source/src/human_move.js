@@ -40,7 +40,7 @@ export class Inert{constructor(n){const m=n+1;this.n=n;this.m=m;this.x=new Float
   /** feet as places on the ground */
   _feet(P,dt,h,hipOn,f,w){const{I,X,W,BP,legIK}=kit(),G=h.group,gp=G.position,ry=G.rotation.y,c=cos(ry),s=sin(ry),z=h.sz||1,all=this.st||this.lk,id=1/dt;W[0].copy(P.q[0]);X[0].copy(BP[0]).add(P.h);
     for(let i=0;i<2;i++){const F=this.F[i],k=i?I.R:I.L,T=LT[i],x=T.x*z,zz=T.z*z;_p.set(gp.x+x*c+zz*s,gp.y+T.y*z,gp.z-x*s+zz*c);
-      _d3.subVectors(_p,F.t);_e3.copy(_d3).addScaledVector(F.tv,-dt);const e=_e3.length(),thr=all?0:Math.min(.16,250*f*dt*dt);let on=false;if(e>1.4){F.x.set(0,0,0);F.v.set(0,0,0);F.tv.set(0,0,0)}else{if(e>thr&&e>1e-5){const q=1-thr/e;F.x.addScaledVector(_e3,-q);_d3.addScaledVector(_e3,-q);F.on=true}F.tv.copy(_d3).multiplyScalar(id)}F.t.copy(_p);
+      _d3.subVectors(_p,F.t);_e3.copy(_d3).addScaledVector(F.tv,-dt);const e=_e3.length(),thr=all?0:Math.min(.16,200*f*dt*dt);let on=false;if(e>1.4){F.x.set(0,0,0);F.v.set(0,0,0);F.tv.set(0,0,0)}else{if(e>thr&&e>1e-5){const q=1-thr/e;F.x.addScaledVector(_e3,-q);_d3.addScaledVector(_e3,-q);F.on=true}F.tv.copy(_d3).multiplyScalar(id)}F.t.copy(_p);
       if(F.on){const W_=Math.min(w*.9,20),E=Math.exp(-W_*dt);_d3.copy(F.v).addScaledVector(F.x,W_);F.x.addScaledVector(_d3,dt).multiplyScalar(E);F.v.addScaledVector(_d3,-W_*dt).multiplyScalar(E);if(F.x.lengthSq()<2.5e-7&&F.v.lengthSq()<.0004){F.on=false;F.x.set(0,0,0);F.v.set(0,0,0)}else on=true}
       // a foot that has to go somewhere else is lifted there, not dragged
       const d=on?hyp(F.x.x,F.x.z):0,lo=1-smooth(.13,.22,T.y),fv=hyp(F.tv.x+F.v.x,F.tv.z+F.v.z),ul=Math.min(.075,Math.max(d*.6,(fv-.8)*.028)*sat(d*22))*lo;/* only while it is led elsewhere: the plain stride lands when it lands */F.up=damp(F.up,ul>0?ul:0,ul>F.up?70:26,dt);
@@ -64,19 +64,19 @@ function legTo(P,k,s,T,Q,pl){const{legQ}=kit();legQ(P,k,s,T,Q,pl)}
 function logq(q,o,i){const s=q.w<0?-1:1,x=q.x*s,y=q.y*s,z=q.z*s,w=q.w*s,l2=x*x+y*y+z*z;let k;if(w>.98)k=2+l2*(.3333333+l2*.15);else{const l=Math.sqrt(l2);k=l<1e-6?2:2*Math.atan2(l,Math.min(1,w))/l}o[i]=x*k;o[i+1]=y*k;o[i+2]=z*k}
 function expq(o,i,q){const x=o[i],y=o[i+1],z=o[i+2],a2=x*x+y*y+z*z;if(a2<.02){const k=.5-a2*.0208333;return q.set(x*k,y*k,z*k,1-a2*(.125-a2*.0026042))}const a=Math.sqrt(a2);const s=sin(a/2)/a;return q.set(x*s,y*s,z*s,cos(a/2))}
 // ---------------------------------------------------------------- gait tables, by speed (m/s)
-const KV=[.3,.8,1.4,2.2,2.9,4,5.5,7],GT={
- L:[.55,.95,1.36,1.76,2.12,2.62,3.18,3.68],  // stride (two steps), m
- D:[.70,.65,.60,.48,.362,.284,.248,.224],       // share of the cycle a foot is down
- f0:[.46,.46,.46,.46,.485,.525,.565,.590],       // how much of the stance lies ahead of where he stands (his hips lead by the lean)
- po:[-.12,-.22,-.30,-.22,-.14,-.06,.04,.12], // foot pitch at contact (heel first -> forefoot)
- pf:[.50,.75,.92,1.0,1.04,1.10,1.18,1.24],   // foot pitch at toe-off
- th:[.62,.58,.54,.48,.42,.36,.30,.26],       // heel starts to lift
- yk:[.05,.07,.09,.16,.22,.29,.35,.40],up:[.28,.26,.25,.30,.35,.37,.37,.37],y2:[.022,.032,.042,.058,.080,.110,.137,.160],
- wb:[.108,.102,.096,.094,.093,.094,.098,.100], // half the distance between the two tracks
- kx:[0,0,.01,.05,.10,.14,.16,.17], // how far the knees turn out
- dr:[.020,.028,.036,.050,.067,.074,.079,.083],A:[.004,.012,.017,.004,-.014,-.024,-.029,-.030],
- hy:[.03,.06,.10,.12,.15,.19,.24,.28],cy:[.02,.05,.08,.13,.19,.28,.37,.43],rl:[.015,.035,.050,.050,.048,.052,.056,.056],sx:[.016,.024,.024,.017,.012,.009,.006,.004],
- ln:[0,.01,.02,.06,.11,.19,.325,.37],aA:[.06,.18,.32,.42,.52,.61,.69,.77],aO:[.05,.06,.08,.13,.21,.30,.39,.45],el:[.26,.30,.36,.62,.90,1.10,1.22,1.28],eA:[.04,.10,.18,.26,.32,.38,.42,.44]},GN=Object.keys(GT);
+const KV=[.3,.8,1.4,2.5,3.3,4.2,5.5,7],GT={
+ L:[.55,.95,1.36,1.90,2.30,2.62,3.40,4.05],  // stride (two steps), m
+ D:[.70,.65,.60,.500,.350,.284,.236,.205],       // share of the cycle a foot is down
+ f0:[.46,.46,.46,.470,.500,.525,.565,.590],       // how much of the stance lies ahead of where he stands (his hips lead by the lean)
+ po:[-.12,-.22,-.30,-.30,-.14,-.06,.04,.12], // foot pitch at contact (heel first -> forefoot)
+ pf:[.50,.75,.92,1.02,1.06,1.10,1.18,1.24],   // foot pitch at toe-off
+ th:[.62,.58,.54,.50,.40,.36,.30,.26],       // heel starts to lift
+ yk:[.05,.07,.09,.13,.25,.29,.44,.52],up:[.28,.26,.25,.28,.36,.37,.35,.34],y2:[.022,.032,.042,.050,.095,.110,.20,.29],
+ wb:[.108,.102,.096,.088,.092,.094,.098,.100], // half the distance between the two tracks
+ kx:[0,0,.01,.02,.10,.14,.16,.17], // how far the knees turn out
+ dr:[.020,.028,.036,.042,.066,.074,.070,.066],A:[.004,.012,.017,.016,-.012,-.024,-.034,-.040],
+ hy:[.03,.06,.10,.16,.18,.19,.27,.33],cy:[.02,.05,.08,.19,.25,.28,.42,.52],rl:[.015,.035,.050,.058,.052,.052,.056,.056],sx:[.016,.024,.024,.020,.012,.009,.006,.004],
+ ln:[0,.01,.02,.075,.17,.19,.36,.43],aA:[.06,.18,.32,.50,.60,.61,.80,.96],aO:[.05,.06,.08,.09,.25,.30,.38,.42],el:[.26,.30,.36,.40,1.02,1.10,1.32,1.45],eA:[.04,.10,.18,.26,.36,.38,.42,.44]},GN=Object.keys(GT);
 export function gaitAt(v,g={}){let i=0;while(i<KV.length-2&&v>KV[i+1])i++;const t=clamp((v-KV[i])/(KV[i+1]-KV[i]),0,1.3);for(const n of GN){const a=GT[n];g[n]=a[i]+(a[i+1]-a[i])*t}return g}
 /** rise over run towards one side; a wall or the edge of a quay is not a slope */
 const slope_=(fl,p,dx,dz,y0,l)=>{const y=fl(p.x+dx*l,p.z+dz*l,Math.max(p.y,y0)+.12+l*.6)-y0;return y===y&&Math.abs(y)<l*1.32+.06?y/l:0};
@@ -150,7 +150,7 @@ export class Loco{
     if(lo>8)lo=Math.min(this.f[0].g,this.f[1].g);{let t=lerp(lo,sm/2,.25);if(this.mode==='gait'&&this.slope>.08)/* going up he must still reach the foot that stays behind when he pushes off from it: the hips ride where that will be possible */for(let i=0;i<2;i++){const f=this.f[i];if(!f.sw&&O[i].sw<0){const q=(((h.ph+(i?.5:0))%1)+1)%1;t=Math.min(t,f.g-this.slope*g.L*Math.max(0,g.D-q)+.14)}}/* up a steep bank the hips are already over the next step when the foot gets there */if(this.up>.3&&this.mode==='gait'&&this.stp<.03)for(let i=0;i<2;i++){const f=this.f[i],u=f.sw?smooth(.45,.85,Math.max(0,O[i].sw)):1;if(u>0)t=Math.max(t,lerp(t,f.g-.23,u))}t=clamp(t,-.42,.42);if(this.mode==='gait'||dt<=0){const a=this.gp||0;this.gp=damp(a,t,17,dt||1);this.gpv=dt>0?(this.gp-a)/dt:0}else{const w=10,E=Math.exp(-w*dt),d=(this.gp||0)-t,q=(this.gpv||0)+w*d;this.gp=t+(d+q*dt)*E;this.gpv=((this.gpv||0)-w*q*dt)*E}}P.h.y+=this.gp}
   /** solve both legs onto the feet; lowers the hips when a planted foot would be out of reach */
   legs(h,P,out=.12){const{I,BP,X,W,legQ}=kit();if(this.tz||this.tx){/* sea legs: the deck tilts, he does not */const a=this.tz,b=this.tx;P.q[0].premultiply(_q.setFromEuler(_e.set(a,0,-b,'YXZ')));P.h.z+=.80*sin(a);P.h.x+=.80*sin(b);P.h.y-=.80*(2-cos(a)-cos(b))}this.kx=this.mode==='gait'?this.g.kx:0;W[0].copy(P.q[0]);let dr=0;for(let i=0;i<2;i++){const L=this.f[i].L;if(L.rel>.15)continue;const k=i?I.R:I.L,late=this.mode==='gait'&&O[i].sw<0?1-.92*smooth(.05,.75,O[i].p):1;_p.copy(BP[k.th]).sub(BP[0]).applyQuaternion(W[0]).add(BP[0]).add(P.h);const d2=(L.x-_p.x)**2+(L.z-_p.z)**2,q=_p.y-L.y-Math.sqrt(Math.max(.10,.704*.704-d2))+.02;if(q>0)dr=Math.max(dr,q*q/(q+.02)*(1-L.rel/.15*.5)*late)}{const a=this.drS||0,q=this.dt||0;if(this.mode==='gait'||q<=0){this.drS=damp(a,dr,dr>a?15:10,q||1);this.drV=q>0?(this.drS-a)/q:0}else{const w=dr>a?16:9,E=Math.exp(-w*q),d=a-dr,k=(this.drV||0)+w*d;this.drS=dr+(d+k*q)*E;this.drV=((this.drV||0)-w*k*q)*E}}dr=this.drS;
-    P.h.y-=Math.min(dr,this.onF?.42:.30);X[0].copy(BP[0]).add(P.h);for(let i=0;i<2;i++){const f=this.f[i],L=f.L,q=i?'R':'L',k=I[q];f.dp=0;_p.set(L.x,L.y,L.z);
+    P.h.y-=Math.min(dr,this.onF?.42:.30)+(h.dipK>.002?h.dipK*(this.mode==='gait'?.09:.17):0);X[0].copy(BP[0]).add(P.h);for(let i=0;i<2;i++){const f=this.f[i],L=f.L,q=i?'R':'L',k=I[q];f.dp=0;_p.set(L.x,L.y,L.z);
       if(this.mode==='gait'&&!f.sw&&O[i].p>=0&&O[i].sw<0){/* at the end of the push the heel rises as far as the leg needs: the ball stays where it is */const u=_e3.copy(BP[k.th]).sub(BP[0]).applyQuaternion(W[0]).add(BP[0]).add(P.h);let d=_p.distanceTo(u);if(d>.696&&(L.x-u.x)*this.dx+(L.z-u.z)*this.dz<0){const a=f.ga||0,p0=L.p+a,sy=sin(L.yaw),cy=cos(L.yaw);roll_(Math.max(0,p0),_r);const z0=_r.z*cos(a)-_r.y*sin(a),y0=_r.z*sin(a)+_r.y*cos(a);let lo_=Math.max(0,p0),hi=Math.max(lo_,.98)/* past that the heel only goes forward, not up */,p=hi;for(let n=0;n<10;n++){p=n?(lo_+hi)/2:hi;roll_(p,_r);const z=_r.z*cos(a)-_r.y*sin(a)-z0,y=_r.z*sin(a)+_r.y*cos(a)-y0;_p.set(L.x+sy*z,L.y+y,L.z+cy*z);d=_p.distanceTo(u);if(!n&&d>.696)break;if(d>.696)lo_=p;else hi=p}{/* and no faster than a foot can roll */const m=Math.max(p0,(f.pl??p0)+13*(this.dt||.0167));if(p>m){p=m;roll_(p,_r);_p.set(L.x+sy*(_r.z*cos(a)-_r.y*sin(a)-z0),L.y+_r.z*sin(a)+_r.y*cos(a)-y0,L.z+cy*(_r.z*cos(a)-_r.y*sin(a)-z0))}}f.dp=p-p0;roll_(Math.max(0,p0),_r);const zz=_r.z,yy=_r.y;roll_(p,_r);f.ly+=_r.y-yy;f.lx+=sy*(_r.z-zz);f.lz+=cy*(_r.z-zz);/* the swing goes on from there */L.p+=f.dp;L.toe=-(L.p+a)}f.pl=L.p+(f.ga||0)}else f.pl=L.p+(f.ga||0);
       if(L.y>.25){/* a dip while the heel is up: the knee folds only so far */const u=_e3.copy(BP[k.th]).sub(BP[0]).applyQuaternion(W[0]).add(BP[0]).add(P.h),d=_p.distanceTo(u);if(d<.44){const n=.33+.11*(d/.44)**3;_p.sub(u).multiplyScalar(n/Math.max(.05,d)).add(u)}}{/* nearly straight it gives a little: no snapping of the knee at the end of its reach */const u=_e3.copy(BP[k.th]).sub(BP[0]).applyQuaternion(W[0]).add(BP[0]).add(P.h),d=_p.distanceTo(u),a=.690,m=.0275;if(d>a)_p.sub(u).multiplyScalar((a+m*(1-Math.exp((a-d)/m)))/d).add(u)}
       {/* the knee is a hinge: it turns with the foot and a little outward, whatever the leg does behind him */const y=L.yaw*.72+this.hyo*.28+k.x*(this.kx+out*.25);_e3.set(cos(y),0,-sin(y));_q3.setFromEuler(_e.set(L.p,L.yaw,f.gr||0,'YXZ'));legQ(P,k,q,_p,_q3,_e3);P.q[k.to].setFromEuler(_e.set(L.toe,0,0))}if(L.rel>0){_q.setFromEuler(_e.set(lerp(.42,-.06,smooth(0,.6,O[i].sw)),0,0,'YXZ'));P.q[k.ft].slerp(_q,L.rel*.9)}}

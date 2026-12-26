@@ -15,7 +15,7 @@ export function makeFinish(C) {
   F_.stagger = ST; F_.kneeling = ST.tick;
   F_.arms = (fr, kneel = false) => { const A = C.arm(), g = A.slot == 1; return C.HUM.finishersFor ? C.HUM.finishersFor(A.slot < 2 ? A.id : null, { gun: g ? A.id : null, stealth: P.crouch, front: fr, kneel, off: !!C.offArm() }) : C.HUM.FINISHERS || [] };
   const big = f => (f.h.group.scale.x || 1) > 1.15;
-  const pool = f => { const fr = F_.facing(f) && !P.crouch, kn = fr && f.kn ? F_.arms(true, true) : []; if (kn.length) return kn; /* nothing of that kind for what he holds: the man is up again before it starts */const L = [...F_.arms(fr), ...(P.crouch ? [] : cutsNow())]; return big(f) ? L.filter(d => BIG.has(d.id)) : L };
+  const pool = f => { const fr = F_.facing(f) && !P.crouch, ends = fr && !f.kn && !f.boss && !f.civ && !big(f) && C.arm().slot == 0 && f.hp <= f.max * .25, kn = fr && (f.kn || ends) ? F_.arms(true, true) : []; if (kn.length && f.kn) return kn; /* nothing of that kind for what he holds: the man is up again before it starts */const L = [...kn, ...F_.arms(fr), ...(P.crouch ? [] : cutsNow())]; return big(f) ? L.filter(d => BIG.has(d.id)) : L };
   const free = () => !(P.fin || P.on === undefined || P.station || P.captive || P.swim || P.carry || P.leap || P.cl || P.zip || P.fun || S.hp <= 0 || P.ground === false);
   /** can this one be finished at all, wherever he stands */
   const ripe = f => { if (f.on !== P.on || f.hp <= 0 || f.dn || f.ally || f.ctl || f.air || f.hop || f.sprawl > 0 || f.swim || f.yield || f.hexed || f.mate || f.rival || f.bm || f.h.sta) return false; if (f.kn && !P.crouch && C.arm().slot < 2) return !!pool(f).length;
@@ -56,6 +56,9 @@ export function makeFinish(C) {
     // the first that has all the room it wants, else the one that wants least
     let d = null, sp = null; for (const q of L) { const s = spot(f, q); if (!s) continue; if (!sp || s.pen < sp.pen - .2) { sp = s; d = q } if (want || s.pen < .3) break }
     if (!sp) { blow(f); return }
+    /* one that is done on a kneeling man: the first blow, at his legs, brings him down there, then it follows. Only the key for it does this, never a plain swing */
+    if (d.kneel && !f.kn) { if (F_.wait > S.t) return; F_.wait = S.t + .9; const A = C.arm(), sty = C.HUM.styleOf?.(A.id); P.body = atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z); P.block = false; P.atkT = .3; P.atkCd = .8; if (sty) { C.cap.setWeapon(true); const W = C.cap.swing(sty, 'riposte'); C.stopSwing(); C.au.play('swing', { vol: .6 }); f.stun = max(f.stun || 0, 1.2); f.wind = 0;
+        C.after(W?.hit?.[0] ?? .14, () => { if (f.hp <= 0 || f.ctl || !C.foes.includes(f)) return; ST.down(f, 1.6, true); C.au.play('kick', { vol: .7 }); C.after(.66, () => { if (P.fin || f.hp <= 0 || f.ctl || S.hp <= 0 || !C.foes.includes(f)) return; if (hypot(f.pos.x - P.pos.x, f.pos.z - P.pos.z) > 2.6) return; P._ff = f.kn ? d.id : null; F_.start(f) }) }); return } }
     P._lf = d.id; if (f.kn && !d.kneel) ST.off(f); const vv = f.v > .3 ? [sin(f.yaw) * f.v, cos(f.yaw) * f.v] : null; Object.assign(f, { ctl: 'fin', out: true, dn: 1, wind: 0, v: 0, kx: 0, kz: 0, yield: false });
     P.crouch0 = P.crouch; P.block = false; P.hug = null; P.buf = P.dash = P.dashS = P.lunge = P.atkT = P.wvB = P.rip = P.ripT = 0; P.dashDir = undefined; P.vx = P.vy = P.vz = P.speed = 0; C.stopSwing();
     const run = C.HUM.startPair(C.cap, f.h, d.id, { at: sp, floor: (x, z, y) => C.floorOn(f.on, x, z, y + .35), floorAt: C.flOf(f.on), solid: C.soOf(f.on), off: d.off ? C.offArm() : null, gore: T.gore > 0, crouch: P.crouch, vv });

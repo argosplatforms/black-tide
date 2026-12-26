@@ -7,7 +7,7 @@ import { Kit, grid, tube, TM, tor, armMaterial, geoKey, ARM_GRIPS } from './arms
 import { armTo, reArm, curlFor } from './human_holds.js';
 import { aimMix } from './human_swords.js';
 import { weapon } from './weapon_registry.js';
-import { holderGeo, backBase, strapGeo, backStep, backReach, backLine, backTail } from './human_back.js';
+import { holderGeo, backBase, backStep, backReach, backLine, backTail } from './human_back.js';
 const V3=THREE.Vector3,Q4=THREE.Quaternion,M4=THREE.Matrix4,PI=Math.PI,TAU=PI*2,sin=Math.sin,cos=Math.cos,BRASS=1,STEEL=0,HIDE=10,IRON=4;
 // ---------------------------------------------------------------- how each blade hangs. sk: how heavy it hangs (1 = a sword; less swings slower and longer), dm its damping, T: seconds of the three parts of a draw: to the hilt, out of the sheath, to the hold. o: the grip (y 0 of the weapon) on the body, y: the way the point goes, x: the way the edge looks, at: 'hip' | 'back', p: pivot along the blade
 // All of it stands in weapon_registry.js, entry .mount. The heavy ones on the back: human_back.js
@@ -39,11 +39,9 @@ export function sheathGeo(arm){const H=hang(arm.id),key=arm.id+'|'+(geoKey(arm.i
     R={geo:K.geo(),y0,len}}
   GEO.set(key,R);return R}
 // ---------------------------------------------------------------- on the body
-/** the strap is cut to his clothes: some milliseconds, so for the others one at a time and only when they are near */
-let stAt=0;const strap=h=>{const T=strapGeo(h),q=h.stM=new THREE.Mesh(T.geo,h.shM.material);q.castShadow=q.receiveShadow=true;q.name='strap';h.stZ=T.zs;h.bones[2].add(q);stAt=performance.now()};
 /** a becomes the blade he wears. null: whatever his clothes came with */
 export function setHolster(h,a){if(a&&!hang(a.id))a=null;if(h.hol===a&&(!a||h.hK===geoKey(a.id,a.parts)))return;const o=h.hol;if(o&&o!==a&&o.group.parent&&(o!==h.arm||!h.inHand))o.group.removeFromParent();h.hol=a;h.shM?.removeFromParent();h.shM=null;h.stM?.removeFromParent();h.stM=null;const K=kit(),sc=h.bones[K.BI.scab];if(!a){sc.scale.setScalar(1);return}
-  h.hK=geoKey(a.id,a.parts);h.hPt=a.parts;const H=hang(a.id),R=sheathGeo(a),m=h.shM=new THREE.Mesh(R.geo,armMaterial());m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='sheath';h.bones[H.back?2:0].add(m);h.hR=R;h.hH=H;h.hB=H.back?backBase(h,H,a):base(h,H);if(H.back){const d=pend(h);d.x=d.vx=d.z=0;d.sx=0;d.bw=1;if(h.role==='captain')strap(h)}sc.scale.setScalar(.001);a.group.matrixAutoUpdate=false;hangIt(h);place(h)}
+  h.hK=geoKey(a.id,a.parts);h.hPt=a.parts;const H=hang(a.id),R=sheathGeo(a),m=h.shM=new THREE.Mesh(R.geo,armMaterial());m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='sheath';h.bones[H.back?2:0].add(m);h.hR=R;h.hH=H;h.hB=H.back?backBase(h,H,a):base(h,H);if(H.back){const d=pend(h);d.x=d.vx=d.z=0;d.sx=0;d.bw=1}if(R.bare)m.visible=false;sc.scale.setScalar(.001);a.group.matrixAutoUpdate=false;hangIt(h);place(h)}
 /** the weapon itself back in its place */
 export function hangIt(h){const a=h.hol;if(!a||a===h.arm&&h.inHand)return;const g=a.group,b=h.bones[h.hH.back?2:0];if(g.parent!==b)b.add(g);g.visible=true;if(h.hK!==geoKey(a.id,a.parts)){const k=a;h.hol=null;setHolster(h,k);return}place(h)}
 const pend=h=>h.pd||(h.pd={x:0,z:0,vx:0,vz:0,p:new V3(),v:new V3(),on:false,yw:0,r:0,vr:0,wv:0,st:0,sv:0,al:new Q4(),aw:0,kt:9,S:{on:false,a:new V3(),b:new V3(),r:.03}});
@@ -54,7 +52,7 @@ const P0=new V3(),D0=new V3(),S0=new V3(),SY=new V3(.13,-.60,-.66).normalize(),S
 const line=(h,sw)=>{const K=kit(),{W,X,BP}=K,H=h.hol?h.hH:null;if(H){P0.copy(h.hB.o).addScaledVector(h.hB.Y,H.p);D0.copy(h.hB.Y);if(H.loop!==undefined)D0.negate()}else{P0.copy(BP[K.BI.scab]);D0.copy(SY)}P0.sub(BP[0]);P0.x+=pend(h).sx||0;if(sw){const d=pend(h);D0.applyQuaternion(SQ.setFromEuler(_e.set(d.x,0,d.z,'ZXY')))}P0.applyQuaternion(W[0]).add(X[0]);D0.applyQuaternion(W[0]);return h.hol?h.hR.loop?h.hR.hl:h.hR.len-.05:.66};
 const seg=(p,a,b,o)=>{o.subVectors(b,a);const t=clamp((p.x-a.x)*o.x+(p.y-a.y)*o.y+(p.z-a.z)*o.z,0,1e9)/Math.max(1e-9,o.lengthSq());o.multiplyScalar(Math.min(1,t)).add(a);return o};
 /** a pendulum on the belt. Its pivot rides on the hips; small fixed steps, so it moves the same at any frame rate. Pushed off the legs and the skirts of the coat */
-export function hangStep(h,dt,so){if(h.hol&&h.hol.parts!==h.hPt){h.hPt=h.hol.parts;if(h.hK!==geoKey(h.hol.id,h.hol.parts)){const k=h.hol;h.hol=null;setHolster(h,k)}}const K=kit(),{W,X,I}=K,d=pend(h),G=h.group,H=h.hol?h.hH:null,sd=H?.side||1;if(H?.back){backStep(h,d,dt);if(!h.stM&&h.dist<26&&performance.now()-stAt>30)strap(h);if(h.shM)h.shM.visible=h.dist<45;if(h.stM)h.stM.visible=h.dist<45;d.S.on=false;place(h);return}
+export function hangStep(h,dt,so){if(h.hol&&h.hol.parts!==h.hPt){h.hPt=h.hol.parts;if(h.hK!==geoKey(h.hol.id,h.hol.parts)){const k=h.hol;h.hol=null;setHolster(h,k)}}const K=kit(),{W,X,I}=K,d=pend(h),G=h.group,H=h.hol?h.hH:null,sd=H?.side||1;if(H?.back){backStep(h,d,dt);d.S.on=false;place(h);return}
   const L=line(h,false),ry=G.rotation.y,c=cos(ry),s=sin(ry);_a.set(P0.x*c+P0.z*s+G.position.x,P0.y+G.position.y,-P0.x*s+P0.z*c+G.position.z);
   if(!d.on||dt<=0||d.par!==G.parent||_a.distanceToSquared(d.p)>1.2){d.p.copy(_a);d.v.set(0,0,0);d.yw=ry;d.on=true;d.par=G.parent;if(dt<=0){d.x=d.vx=d.z=d.vz=0}}
 

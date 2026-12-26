@@ -1,6 +1,6 @@
 // Extra joints used only by dressed-up characters: shoulder plates that ride half-way between collar bone and arm, and cloak columns.
 import * as THREE from 'three';
-import { clamp, smooth, sat, noise2 } from './util.js';import { SK_TOP } from './human_dress.js';import { pressSet, press } from './human_back.js';
+import { clamp, smooth, sat, noise2 } from './util.js';import { SK_TOP } from './human_dress.js';import { pressSet, press, cover, covers } from './human_back.js';
 export const CKN=7,CKR=8;export const chainB=(c,r)=>'ck'+c+r;
 export const EXT=['pauL','pauR','palL','palR',...[...Array(CKN*CKR).keys()].map(i=>chainB(Math.floor(i/CKR),i%CKR))];
 export const EPR={pauL:'shoulderL',pauR:'shoulderR',palL:'shoulderL',palR:'shoulderR'};
@@ -40,7 +40,7 @@ export class Cloak{constructor(cols,{mass=.6}={}){this.m=mass;const P=this.p=new
   /** the body as capsules, in the same frame */
   _body(h,B,BI,X,W,BP,gp,cy,sy,sz){if(!CA){const L=CAP_(BI);CA=L.map(k=>k[0]);CB=L.map(k=>k[1]);CR=L.map(k=>[k[2],k[3]]);NC=(HANG+L.length+SKT)*8}
     const th=Math.max(0,(h.G.thick||.02)-.02),pk=th,ct=h.coat?.012:0;CP[6]=CP[14]=0;
-    if(h.hol&&h.hR&&h.shM&&h.hH.back);/* that one lies on top of the cloak: press() */else if(h.hol&&h.hR&&h.shM){/* the sheath (or the haft in its loop) as it swings this moment */const e=h.shM.matrix.elements,lp=h.hR.loop,y0=lp?(h.hR.hl>.6?-.35:-.24):h.hR.y0,y1=lp?(h.hR.hl>.6?.56:.30):h.hR.y0+h.hR.len,s=h.hH&&h.hH.back?2:0;for(let i=0;i<2;i++){const y=i?y1:y0;a.set(e[4]*y+e[12],e[5]*y+e[13],e[6]*y+e[14]).applyQuaternion(W[s]).add(X[s]);put(a,i*3,gp,cy,sy,sz)}const ro=(h.hol.id==='greatsword'?.066:lp?.050:.056)*sz;CP[6]=CP[7]=ro}
+    if(h.hol&&h.hR&&h.shM&&h.hH.back){/* it lies under the cloak: cover() in human_back.js. While it is drawn or put away the blade itself lifts the cloth */const s=h.ds?h.ds.s:-1;if(h.inHand&&h.hol===h.arm&&s>1.6&&s<2.96&&h.arm.tip){const hb=BI.handR,e=h.arm.group.matrix.elements,t=h.arm.tip;a.set(e[4]*.10+e[12],e[5]*.10+e[13],e[6]*.10+e[14]).applyQuaternion(W[hb]).add(X[hb]);put(a,0,gp,cy,sy,sz);a.set(e[0]*t.x+e[4]*t.y+e[8]*t.z+e[12],e[1]*t.x+e[5]*t.y+e[9]*t.z+e[13],e[2]*t.x+e[6]*t.y+e[10]*t.z+e[14]).applyQuaternion(W[hb]).add(X[hb]);put(a,3,gp,cy,sy,sz);CP[6]=CP[7]=.040*sz}}else if(h.hol&&h.hR&&h.shM){/* the sheath (or the haft in its loop) as it swings this moment */const e=h.shM.matrix.elements,lp=h.hR.loop,y0=lp?(h.hR.hl>.6?-.35:-.24):h.hR.y0,y1=lp?(h.hR.hl>.6?.56:.30):h.hR.y0+h.hR.len,s=h.hH&&h.hH.back?2:0;for(let i=0;i<2;i++){const y=i?y1:y0;a.set(e[4]*y+e[12],e[5]*y+e[13],e[6]*y+e[14]).applyQuaternion(W[s]).add(X[s]);put(a,i*3,gp,cy,sy,sz)}const ro=(h.hol.id==='greatsword'?.066:lp?.050:.056)*sz;CP[6]=CP[7]=ro}
     else if(h.armed&&!h.noScab){const sq=B[BI.scab].quaternion;b.copy(BP[BI.scab]).sub(BP[BI.hips]);a.copy(SC0).applyQuaternion(sq).add(b).applyQuaternion(W[0]).add(X[0]);put(a,0,gp,cy,sy,sz);a.copy(SC1).applyQuaternion(sq).add(b).applyQuaternion(W[0]).add(X[0]);put(a,3,gp,cy,sy,sz);CP[6]=.054*sz;CP[7]=.046*sz}
     for(let k=0;k<CA.length;k++){const m=(k+HANG)*8;put(X[CA[k]],m,gp,cy,sy,sz);put(X[CB[k]],m+3,gp,cy,sy,sz);const x=k<2?pk:k>3&&k<6?ct+th*.5:th*.3;CP[m+6]=(CR[k][0]+x)*sz;CP[m+7]=(CR[k][1]+(k===1?th*.4:x))*sz}
     // the tails of his coat, as they swing: the cloak lies over them
@@ -54,7 +54,8 @@ export class Cloak{constructor(cols,{mass=.6}={}){this.m=mass;const P=this.p=new
     // wind of the place, turned into the frame the character lives in
     let wx=h.wnd?h.wnd.x:0,wz=h.wnd?h.wnd.z:0;const pe=G.parent&&G.parent.matrixWorld.elements;if(pe&&(wx||wz)){const y=Math.atan2(pe[8],pe[10]),c0=Math.cos(y),s0=Math.sin(y),x=wx*c0-wz*s0;wz=wx*s0+wz*c0;wx=x}
     if(wet>.01){wx*=1-wet;wz*=1-wet}{const gu=1+.18*gn(t*.30,h.G.key?3:1)+.05*gn(t*1.1,9),gd=.16*gn(t*.22,21),cg=Math.cos(gd),sg=Math.sin(gd),x=(wx*cg+wz*sg)*gu;wz=(-wx*sg+wz*cg)*gu;wx=x}
-    this._body(h,B,BI,X,W,BP,gp,cy,sy,sz);const prs=pressSet(h,W,X,gp,cy,sy,sz);/* heavy weapon on the back: the cloth is held down under it */
+    /* wind from the side stirs the cloth, it does not hold it out on one side of him; from the front it goes back, as it should */{const f=wx*sy+wz*cy,l=(wx*cy-wz*sy)*.38;wx=f*sy+l*cy;wz=f*cy-l*sy}
+    this._body(h,B,BI,X,W,BP,gp,cy,sy,sz);const prs=pressSet(h,W,X,gp,cy,sy,sz);if(covers())/* the collar is sewn to the outside of it as well */for(let c=0;c<CKN;c++)cover(pin,null,CKN*3+c*3);
     const cheap=(h.forceLod??0)>1||h.dist>13,n=rs?0:Math.min(3,Math.max(1,Math.ceil(dt*60-.15))),hh=Math.min(dt,.05)/n,F=this.f,bxp=gp.x,bzp=gp.z,gr=9.81*(1-.86*wet);
     for(let s=1;s<=n;s++){this.t+=hh;const T=this.t,u=s/n,ih=1/hh,rt=Math.min(1.8,hh/this.hp),ip=1/this.hp;F.fill(0);
       if(!cheap||this.t%.05<.026){const k1=cheap?2:1;for(let i=0;i<NT;i+=3){const A=TV[i],B_=TV[i+1],C=TV[i+2],row=TR[i/3],col=TC[i/3];const cx=(P[A]+P[B_]+P[C])/3,cz=(P[A+2]+P[B_+2]+P[C+2])/3;
