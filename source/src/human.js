@@ -284,6 +284,7 @@ const PROP={},GP=[4,.10,2,.12,I.L.ft,.055,I.R.ft,.055,I.L.to,.03,I.R.to,.03,I.L.
 /** small hand props, modelled on the grip like the cutlass (+Y out of the thumb side) */
 function propGeo(n){if(PROP[n])return PROP[n];const o=new Out(),s=[0,1],T=(p,r,rh,k,m)=>o.emit(tube(p.map(q=>({p:q,s,n:[0,0,1]})),r,rh,k),m),wood={slot:SLOT.leather,lay:3,ro:.6,sh:1.3},br={slot:SLOT.trim,lay:5,ro:.34,me:.9},ir={slot:SLOT.metal,lay:5,ro:.45,me:.9};
   if(n==='hammer'){T([[0,-.09,0],[0,.1,0],[0,.27,0]],.0125,.0105,7,wood);T([[-.058,.285,0],[-.02,.285,0],[.02,.285,0],[.066,.285,0]],.024,.026,8,ir)}
+  else if(n==='skinner'){/* a short curved knife; it points where the fingers point */const a=.96,s=Math.sin(a),c=Math.cos(a),q=(x,y,z=0)=>[x*c+y*s,y*c-x*s,z];T([q(0,-.062),q(.003,-.02),q(0,.03),q(0,.052)],.0125,.0115,8,wood);T([q(0,.050),q(0,.060)],.0165,.009,8,br);T([q(0,-.066),q(0,-.056)],.0145,.0135,8,br);T([q(0,.060),q(.004,.100),q(.008,.140),q(.004,.172),q(-.010,.200)],t=>.0165*(1-.86*t*t*t),t=>.0026*(1-.6*t),8,{slot:SLOT.metal,lay:5,ro:.14,me:1,sh:1.35})}
   else{const c=crv([[0,-.10,0],[0,.12,0],[-.012,.38,0],[-.055,.66,0]],14);T(c,t=>.0225*(1-.42*t),t=>.0105*(1-.3*t),8,{slot:SLOT.leather,lay:3,ro:.45,sh:.9});T(c.slice(0,2),.026,.0135,8,br);T(c.slice(12),.0165,.0105,8,br);T(c.slice(5,7),.0235,.0125,8,br)}
   return PROP[n]=rigid(o)}
 // ---------------------------------------------------------------- palettes
@@ -405,6 +406,8 @@ export class Human{
   /** muzzle of that pistol, world space; null when it is not out */
   weaveMuzzle(o){return weaveMuzzle(this,o)}
   leftGrip(){return GRIP.L.p}
+  /** something in the left hand for a moment; null takes it away */
+  offHand(o){if(this.offH&&this.offH!==o)this.offH.removeFromParent();this.offH=o;if(o)this.hold('L',o)}
   hold(side,obj,roll=0){const m=obj.matrix;obj.matrixAutoUpdate=false;m.copy(side==='L'?GML():GRIP.M);if(roll)m.multiply(_mg.makeRotationY(roll));this.bones[I[side].h].add(obj);obj.matrixWorldNeedsUpdate=true;return obj}
   /** wind of the place, world space: direction (x,z) it blows TO, speed in m/s. Moves cloaks and coat tails */
   setWind(x,z,speed){const l=Math.hypot(x,z)||1,w=this.wnd||(this.wnd={x:0,z:0});this.wndS=true;speed??=l;w.x=x/l*speed;w.z=z/l*speed}
@@ -498,7 +501,7 @@ export class Human{
     const over=down||this.air>.5&&!gr,swg=this.sw&&!(this.sw.run&&v>=2.3);const own=nt>.97&&nb!=='crouch'&&nb!=='panic';if(over||own)lo.ok=false;else if(!swg){if(v>(lo.mode==='gait'?.28:.45)&&busy<.5){lo.gait(this,dt,bk)}else lo.plant(this,dt,this.fT,{thr:atk?.24:cr>.5?.15:.17,ang:cr>.5?.38:undefined,quick:cr>.5?.92:this.dw>.5?.85:1});lo.touch=false;lo.ground(this,dt,P,s.floor);lo.legs(this,P)}
     if(this.air>.01){lo.air(this,P2,dt,t);if(gr)/* he is down: the legs carry him at once, only the arms come after */for(let i=1;i<I.L.th;i++)P.q[i].slerp(P2.q[i],this.air);else P.mix(P2,this.air)}
     if(nt>.002)for(const n of NPN){const w=this.nw[n];if(w<.002||n==='crouch')continue;apply(P2,poseVec(n,this,t));if(n==='panic'&&v>.4){for(const i of UPPER)P2.q[i].copy(P.q[i]);for(const q of['L','R']){const k=I[q];for(const i of[k.th,k.s,k.ft,k.to])P2.q[i].copy(P.q[i])}P2.h.copy(P.h)}P.mix(P2,w>.997?1:smooth(0,1,w));if(SLOWP[n]&&w<.995&&!this.seatT0){const k=sin(PI*w);EP(P,1,.26*k,0,0);EP(P,2,.18*k,0,0);EP(P,3,-.16*k,0,0)}}
-    {const hm=this.nw.hammer>.5||this.nw.chest>.5&&this.chs?.m==='ham';if(hm!==(this.propN==='hammer')&&!this.drv)this.setProp(hm?'hammer':null)}
+    {const hm=this.nw.hammer>.5||this.nw.chest>.5&&this.chs?.m==='ham'?'hammer':this.nw.chest>.35&&this.chs?.m==='skn'?'skinner':null,is=this.propN==='hammer'||this.propN==='skinner'?this.propN:null;if(hm!==is&&!this.drv)this.setProp(hm)}
     // ---- upper body layers
     flinchPose(this,P,dt,EP,wm);
     const fl=1-this.dead>0?1:0;let ly=clamp((s.lookYaw||0)-(this.yo||0)+(this.ig?.y||0)*.75,-1.25,1.25),lp=clamp(s.lookPitch||0,-.6,.6);if(pose==='dead')ly=lp=0;this.ly=damp(this.ly,ly,9,dt);this.lp=damp(this.lp,lp,9,dt);

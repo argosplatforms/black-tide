@@ -63,6 +63,10 @@ NEWP.chest=(h,t,v,g,S)=>{const c=h.chs;if(!c)return;const k=c.k,u=c.u||0,n=c.inn
   v[0]=.015*k+.02*n;v[1]=lerp(-.014,-.45-.08*T+.075*u*(1-n),k);v[2]=k*(-.09+.08*T+.07*n-.05*tg-.03*u);v[3]=k*(.26+.22*T-.10*u+.14*n-.08*tg);v[4]=-.10*n;v[6]=k*(.40+.20*T-.20*u+.30*n+.10*q*(1-u)+b-.10*tg);v[7]=.16*n-.05*lk;v[9]=k*(.16-.10*u+.10*n+.10*lk);v[10]=.06*lk;
   const st=sin(PI*k);v.set([.155,.104+.05*st,lerp(-.02,.27-.16*T,k),0,.16,0],12);v.set([-.145,lerp(.104,.170,k)+.02*st,lerp(.02,-.37,k),.98*k,-.12,-.86*k],18);
   if(!c.L)return;const P=(a,r)=>[lerp(r[0],a[0],w),lerp(r[1],a[1],w),lerp(r[2],a[2],w)],l=P(c.L,[.30,.84,.10]),r=P(c.R,[-.30,.84,.10]),j=lk?sin(c.t*19)*.5+sin(c.t*31)*.3:0;
+  if(c.m==='skn'){/* skinning. tw: 1 reaching across it .. -1 the cut drawn through, pr: weight on the blade, up: the hide coming away in the left hand, rol: he holds the bundle up */
+    const q=c.tw||0,pr=c.pr||0,up=c.up||0,ro=c.rol||0;v[7]+=(.17*q)*k;v[10]+=.13*q*k;v[8]+=-.05*q*k;v[6]+=(.10*pr+.07*Math.max(0,q)-.22*ro)*k;v[9]+=(.09*pr-.12*ro)*k;v[1]-=.03*pr*k;v[3]+=.05*pr*k;v[4]+=.04*q*k;
+    S(24,l,[.85,-.45,-.35],lerp(.55,.30,ro),[lerp(-.20,-.45,up),lerp(-.62,.10,Math.max(up*.7,ro)),lerp(.75,.80,ro)],[lerp(.55,.80,up),lerp(.75,.40,up),lerp(.35,-.25,up)]);
+    S(40,r,[-.92,-.30,-.30],.92,[lerp(.22,.34,q*.5+.5),lerp(-.62,-.40,q*.5+.5)-.12*pr,.74],[-.58,lerp(.66,.76,pr),.42]);v[74]=v[75]=.10*k;return}
   if(c.m==='tug'){S(24,l,[.9,.1,-.4],1,[-.12,-.95,.25],[.1,.25,.95]);S(40,r,[-.9,.1,-.4],1,[.12,-.95,.25],[-.1,.25,.95]);return}
   // left: under the lip while it lifts, flat on the rim while the right one is inside
   const f=Math.max(n,lk);S(24,l,[.8,-.55,-.4],lerp(.38,.16,f),[lerp(-.12,-.35,f),lerp(.30+.45*u,-.25,f),lerp(.95,.88,f)],[lerp(1,-.95,f),lerp(.05,.05,f),lerp(.1,-.3,f)]);

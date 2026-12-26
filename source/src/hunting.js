@@ -1,18 +1,19 @@
 // Hunting: every keeper of a provisions shop has a line of jobs. Hunt what lives on the island, walk up to it, skin it (hold E), bring the skins back.
 //
 //   A job:  job('h_kate1','kate',[...before],'Name',[says],[says at the end],[steps],gold,{gift})
-//   Steps:  skin('hare',3,'Skull Isle','what to do')            three skins of that animal from that island. {clean:1}: brought down with one hit, so the skin has no holes
+//   Steps:  skin('hare',3,'Skull Isle','what to do')            three skins of that animal from that island. {clean:1}: only a pelt with three stars will do (one clean shot)
 //           beast('oldtusk','what to do')                       one animal with a name, bigger and tougher than the rest: a line in BEASTS
 //   A keeper on an island without a town: a line in HUTS (hunting_huts.js builds the stall) and one in GIVERS below.
-//   Animals and where they live: wildlife.js (HOMES). What a skin is worth: HIDE.
+//   Animals and where they live: wildlife.js (HOMES). What they are worth and how hard they are: hunting_registry.js.
+//   What he carries from the hunt: S.game { 'deer_leather*3': 2, venison: 5 }, a bag of its own, so it never takes a slot from the cargo.
 import { registerQuest, LINES, GIVERS } from './quests.js';
 import { registerGear, registerSet } from './gear_registry.js';
 import './human_wear_sets.js';
+import { preyOf, spoils, read, pelt, GRADE, ITEMS, HuntingRegistry } from './hunting_registry.js';
+export { HuntingRegistry, preyOf };
 const H=Math.hypot,R=Math.random;
 LINES.hunt={name:'Hides and Hooves',col:'#e0a66a'};
-/** what is left when the knife is done: name, price, seconds with the knife, what the hands do */
-export const HIDE={deer:{n:'deer hide',p:14,t:2.6,v:'Skin'},hare:{n:'hare pelt',p:6,t:1.6,v:'Skin'},boar:{n:'boar hide',p:22,t:3,v:'Skin'},croc:{n:'crocodile skin',p:48,t:3.6,v:'Skin'},iguana:{n:'iguana skin',p:10,t:1.8,v:'Skin'},crab:{n:'crab shell',p:3,t:1,v:'Clean'},gull:{n:'bundle of gull feathers',p:4,t:1.4,v:'Pluck'},pelican:{n:'bundle of pelican down',p:8,t:1.8,v:'Pluck'},heron:{n:'set of heron plumes',p:13,t:1.8,v:'Pluck'},macaw:{n:'set of macaw feathers',p:14,t:1.6,v:'Pluck'}};
-const NM={deer:'deer',hare:'hare',boar:'boar',croc:'crocodile',iguana:'iguana',crab:'crab',gull:'gull',pelican:'pelican',heron:'heron',macaw:'macaw'};
+/* what an animal is made of, how it fights and what it leaves: hunting_registry.js */
 /** animals people tell stories about. k: size, hp: how many times the usual, col: colour of the coat, at: landmark they keep to */
 export const BEASTS={
  whitestag:{kind:'deer',name:'The White Stag',isl:'Port Haven',at:'tallgrass',k:1.34,hp:3.2,col:0xffffff,pale:1},
@@ -89,21 +90,35 @@ job('he2','elspeth',['he1'],'Letters in the Dry',["When a ship was lost, the let
 job('he3','elspeth',['he2'],'The Grey Lady',["There is a grey deer that comes at dusk and stands on the hill and looks at the sea. The old women said it was one of us, still waiting.","She is lame now, and the winter is coming, and she will not come down. I cannot do it. I have tried. I took soup up instead.","Be kind. Then bring her home to me."],["Thank you. I will bury the rest of her by the bench, where the view is.","I made these from the hide. She stood there for a very long time. I thought she would like to walk a little."],[beast('greywidow',"Find the Grey Lady in the tall grass of Widow's Watch, bring her down and skin her")],480,{gear:['hun_chaps'],n:'Deerskin chaps'});
 /* ================= the work itself ================= */
 let C=null,t=0;
-/** c: {S,P,UI,wild(),world,qEvent,onSteps,marks,gain,xp,au,fx,blood,save,kneel(point)} */
-export function init(c){C=c}
-const dead=()=>{const w=C.wild();return w?w.L.filter(a=>a.dead&&!a.skn&&HIDE[a.sp.id]):[]};
-/** E at a carcass */
-export function prompt(p,a){const P=C.P,w=C.wild();if(!w||P.on!='land'||P.swim||P.carry||P.station||P.cl)return false;let b=null,bd=9;for(const q of w.L){if(!q.dead||q.skn||q.sink>.3||!HIDE[q.sp.id])continue;const d=H(q.x-P.pos.x,q.z-P.pos.z)-(q.sp.radius||.2)*q.k*.6;if(d<1.75&&d<bd&&Math.abs(q.y-P.pos.y)<2){bd=d;b=q}}if(!b)return false;
-  const h=HIDE[b.sp.id],n=b.beast?BEASTS[b.beast].name:'the '+NM[b.sp.id],l=h.v+' '+n;for(let i=p.length;i--;)if(/E$/.test(p[i][0]))p.splice(i,1);p.unshift(['Hold E',l]);a.e=null;
-  a.hold={t:h.t*(b.beast?1.6:1),label:l,pose:'rope',tick:C.kneel(b),f:()=>take(b)};b.dead=Math.min(b.dead,60);return true}
-function take(b){const S=C.S,h=HIDE[b.sp.id];b.skn=1;b.dead=70;C.au.play('hitHide',{vol:.5});C.blood?.(b);const id=b.beast||b.sp.id,clean=b.hits<=1;if(!b.beast){(S.hides??={})[b.sp.id]=(S.hides[b.sp.id]||0)+1}C.xp(b.beast?120:Math.max(4,h.p));C.UI.toast(b.beast?BEASTS[b.beast].name+': yours':'1 '+h.n+(clean&&h.v=='Skin'?', not a hole in it':''),'gold');
-  let used=false;for(const s of C.onSteps())if(s.type=='skin'&&s.id==id&&(!s.isl||s.isl==b.isl)&&(clean||!s.clean))used=true;if(!used&&C.onSteps().some(s=>s.type=='skin'&&s.clean&&s.id==id&&s.isl==b.isl))C.UI.toast('Too many holes. One hit only','bad');C.qEvent('skin',{id,isl:b.isl,clean});C.save()}
-/** anything not needed any more goes over the counter */
-export function sell(){const S=C.S,L=S.hides||{};let g=0,n=0;for(const k in L){if(!L[k])continue;g+=L[k]*(HIDE[k]?.p||3);n+=L[k];L[k]=0}if(!n)return;C.gain(g);C.UI.toast('Sold '+n+(n>1?' skins and feathers':' skin'),'gold')}
+/** c: {S,P,UI,wild(),world,qEvent,onSteps,marks,gain,xp,au,fx,blood,save,skinPose(animal,seconds,strokes),bundle(kind,colour),heal(n),voodoo(n)} */
+export function init(c){C=c;moveOld()}
+/** skins of older saves become pelts with two stars */
+function moveOld(){const S=C.S,O=S.hides;S.game??={};if(!O)return;for(const k in O){const l=preyOf(k).loot.find(l=>l[2]==='*');if(l&&O[k]>0)put(l[0]+'*2',O[k])}delete S.hides}
+const put=(k,n)=>{const g=C.S.game??={};g[k]=(g[k]||0)+n},off=(k,n)=>{const g=C.S.game||{};n=Math.min(n,g[k]||0);g[k]-=n;if(!(g[k]>0))delete g[k];return n};
+const nameOf=b=>b.beast?BEASTS[b.beast].name:'the '+preyOf(b.sp.id).name;
+/** E at a carcass, or at a horse that lets him come near */
+export function prompt(p,a){const P=C.P,w=C.wild();if(!w||P.on!='land'||P.carry||P.station||P.cl)return false;let b=null,bd=9,hs=null,hd=2.7;for(const q of w.L){const d=H(q.x-P.pos.x,q.z-P.pos.z)-(q.sp.radius||.2)*q.k*.6;if(d>2.7||Math.abs(q.y-P.pos.y)>2.4)continue;if(q.dead){if(!q.skn&&!q.dis&&q.down&&q.isl&&d<1.75&&d<bd){bd=d;b=q}}else if(q.sp.id=='horse'&&!q.hold&&!(q.tame>0)&&!/flee|kick/.test(q.st)&&d<hd){hd=d;hs=q}}
+  if(P.swim){/* a bird that fell into the sea: he plucks it on his way */if(!b||b.sp.move!='bird')return false;const h=preyOf(b.sp.id),q=pelt(b);p.unshift(['Hold E','Take '+nameOf(b)+' '+GRADE[q].s]);a.e=null;a.hold={t:.8,label:'Take '+nameOf(b),f:()=>take(b)};return true}
+  if(!b){if(!hs||P.speed>3.2)return false;/* talk to it, slowly */p.unshift(['Hold E','Calm the horse']);a.e=null;hs.t=Math.max(hs.t,.6);a.hold={t:1.7,label:'Calm the horse',tick:k=>{if(k>0){hs.st='alert';hs.t=1.2;hs.tn=-.1;hs.cd=1}},f:()=>{hs.tame=600;hs.st='idle';hs.t=1;w.say(hs,'snort',.6);C.xp(12);C.UI.toast('The horse trusts you. It will follow you for a while','gold')}};return true}
+  const h=preyOf(b.sp.id),q=pelt(b),l=h.skin.verb+' '+nameOf(b)+' '+GRADE[q].s;for(let i=p.length;i--;)if(/E$/.test(p[i][0]))p.splice(i,1);p.unshift(['Hold E',l]);a.e=null;const T=h.skin.t*(b.beast?1.35:1),tick=C.skinPose(b,T,T<1.5?2:3);
+  a.hold={t:T,label:h.skin.verb+' '+nameOf(b)+', '+GRADE[q].n,pose:'rope',tick:k=>{tick(k);/* the hide comes away under the knife */if(k>0){b.dead=Math.min(b.dead,60);b.skp=Math.max(b.skp,Math.min(1,k*1.02))}else if(!b.skn)b.skp*=.98},f:()=>take(b)};return true}
+function take(b){const S=C.S,q=pelt(b),L=spoils(b),id=b.beast||b.sp.id,clean=q>=3;b.skn=1;b.skp=1;b.dead=72;C.au.play('hitHide',{vol:.5});C.blood?.(b);let v=0;const say=[];for(const[k,n]of L){put(k,n);const it=read(k);v+=it.worth*n;say.push((n>1?n+' ':'')+it.name)}const main=ITEMS[preyOf(b.sp.id).loot[0][0]];C.bundle?.(main.look=='feather'||main.look=='plume'?'feather':main.look=='shell'?'shell':'hide',main.col);
+  C.xp(b.beast?120:Math.max(4,Math.round(v*.5)));C.UI.toast((b.beast?BEASTS[b.beast].name+'. ':'')+say.join(', '),'gold');
+  let used=false;for(const s of C.onSteps())if(s.type=='skin'&&s.id==id&&(!s.isl||s.isl==b.isl)&&(clean||!s.clean))used=true;if(!used&&C.onSteps().some(s=>s.type=='skin'&&s.clean&&s.id==id&&s.isl==b.isl))C.UI.toast('Only a pelt with three stars will do. One clean shot','bad');C.qEvent('skin',{id,isl:b.isl,clean});C.save()}
+/* ---------- what he carries from the hunt ---------- */
+const order=()=>Object.keys(C?.S.game||{}).filter(k=>C.S.game[k]>0&&read(k)).sort((a,b)=>{const x=read(a),y=read(b);return(y.pelt|0)-(x.pelt|0)||y.worth-x.worth});
+export const icon=it=>'spoil:'+it.look+':'+it.col;
+export const carried=()=>{let n=0;for(const k in C.S.game||{})n+=C.S.game[k];return n};
+function eat(k){const S=C.S,it=read(k);if(!it||!(S.game[k]>0))return;if(it.heal){if(!C.heal(it.heal))return}else if(it.voodoo){if(!C.voodoo(it.voodoo))return}else return;off(k,1);C.save()}
+/** for the inventory window */
+export const items=gImg=>order().map(k=>{const it=read(k);return{id:'g'+k,cat:'hunt',name:it.name,n:C.S.game[k],desc:it.d+(it.heal?' Gives back '+it.heal+' health.':it.voodoo?' Gives back '+it.voodoo+' voodoo.':'')+' A provisions keeper pays '+it.worth+' gold.',icon:gImg(icon(it)),use:it.heal||it.voodoo?()=>eat(k):undefined,drop:n=>{off(k,n);C.save()}}});
+/** for the counter of a provisions keeper */
+export function counter(gImg,paid){const sell=(k,n)=>()=>{const m=off(k,n);if(m){C.gain(m*read(k).worth);paid()}};return order().map(k=>{const it=read(k),n=C.S.game[k];return{name:it.name,icon:gImg(icon(it)),tag:it.worth+' gold',tone:it.q==3?'good':it.q==1?'bad':'',count:n,desc:it.d,sub:it.q?GRADE[it.q].n+' pelt':'',note:'You carry '+n+'.',acts:[{label:'Sell 1',main:1,f:sell(k,1)},{label:'Sell all for '+n*it.worth,off:n<2,f:sell(k,1e9)}]}})}
+export function sellAll(paid){let g=0;for(const k of order()){const it=read(k);if(it.heal||it.voodoo)continue;g+=off(k,1e9)*it.worth}if(g){C.gain(g);paid()}return g}
 /** where a step happens: the nearest one of its kind, or where they usually are */
 export function place(s){const w=C.wild(),P=C.P,I=C.world.islands.find(i=>i.name==s.isl);if(!I)return null;let b=null,bd=1e9;if(w)for(const a of w.L){if(a.isl!=s.isl||a.hold||a.skn||(s.beast?a.beast!=s.beast:a.sp.id!=s.id||a.beast))continue;const d=H(a.x-P.pos.x,a.z-P.pos.z)-(a.dead?40:0);if(d<bd){bd=d;b=a}}
   if(b&&bd<160){const o=s._p??={x:0,y:0,z:0};o.x=b.x;o.y=b.y;o.z=b.z;return o}const m=C.marks({kind:s.beast?BEASTS[s.beast].at:/croc|heron/.test(s.id)?'clearing':/crab|gull|pelican/.test(s.id)?'brazier':'tallgrass',isl:s.isl,i:0});return m||{x:I.x,y:0,z:I.z}}
 /** the animals with names come when their job is on, and stay until it is done */
-export function tick(dt){if((t-=dt)>0)return;t=.7;const w=C.wild();if(!w)return;const on=new Set();for(const s of C.onSteps())if(s.type=='skin'&&s.beast){on.add(s.beast);const B=BEASTS[s.beast];if(!w.isl.has(B.isl)||w.L.some(a=>a.beast==s.beast))continue;const m=C.marks({kind:B.at,isl:B.isl,i:0});if(!m)continue;w.beast(s.beast,B,m)}
+export function tick(dt){if((t-=dt)>0)return;t=.7;const w=C.wild();if(!w)return;/* every piece of The Huntsman makes him a little quieter */{let n=0;const W=C.S.wear||{};for(const k in W)if(typeof W[k]=='string'&&W[k].startsWith('hun_'))n++;w.quiet=1-.05*n}const on=new Set();for(const s of C.onSteps())if(s.type=='skin'&&s.beast){on.add(s.beast);const B=BEASTS[s.beast];if(!w.isl.has(B.isl)||w.L.some(a=>a.beast==s.beast))continue;const m=C.marks({kind:B.at,isl:B.isl,i:0});if(!m)continue;w.beast(s.beast,B,m)}
   for(const a of w.L)if(a.beast&&!on.has(a.beast)&&!a.dead)a.bye=1}
 export const keeperOf=(world,p)=>{let b=null,bd=14;for(const id in GIVERS){if(!GIVERS[id].shop)continue;const g=world.giverSpots?.[id];if(!g)continue;const d=H(g.x-p.x,g.z-p.z);if(d<bd){bd=d;b=id}}const q=world.shops?.provisions?.npc;if(q&&H(q.x-p.x,q.z-p.z)<bd)b='bo';return b};

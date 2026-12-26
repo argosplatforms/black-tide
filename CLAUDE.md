@@ -45,7 +45,7 @@ A push to `main` puts the game live: Render serves the new `game.html`, and the 
 - No garbage per frame in loops; reuse vectors, pool objects.
 - No blocking work in play: heavy jobs go to `JOBS` or `FORGE` (`forge.js`), pictures are baked on the graphics card without reading them back.
 - Shaders: many small ones, handed over early with `kick()` (`util.js`). One big shader with many branches took 39 s to build on Windows.
-- `later()` in `main.js` makes everything ready behind the title. New meshes that are in the scene by then are covered by themselves.
+- `later()` in `main.js` makes everything ready behind the title, a small fixed share of every picture (never a share of the whole picture time: that feeds itself and the title stutters). New meshes that are in the scene by then are covered by themselves.
 - Runs on the dedicated graphics card. The picture is never made blurry to save time; effects get simpler instead.
 
 **Sound**
@@ -175,6 +175,17 @@ Called inside any builder; built at the end with dice of its own. Colour, moss a
 
 ### Things left lying about: `poi_dress.js`
 One line in `THINGS`: `{ id, r, w, on:[kinds of landmark], build(k,R){} }`. Lies on the slope by itself, never on a path or a stand point, never solid.
+
+### Prey, weak spots, pelts, loot: `hunting_registry.js`
+```js
+registerSpoil('goat_hide', 'Goat hide', 12, 'hide', 0xb0a080, 'What the player reads', { pelt:1 })      // price at two stars. heal:n / voodoo:n = can be used. look: LOOK in goods.js
+registerPrey({ id:'goat', name:'goat', tier:2, hp:30, alert:14,                                          // alert: metres at which it notices a man who walks
+  sense:{ run:1.3, low:.5, still:.8, smell:1.4, blind:.5, aim:2.5 },                                     // times alert: running, crouched, standing, upwind, from behind. aim: seconds a gun may point at it
+  spot:{ head:[y,z,r,times], heart:[y,z,r,times] }, piv:[z,y,k], armour:{ skull|scales|shell|belly },   // damage; piv: where the neck bends
+  fights:{ dmg, reach, speed, wind, kb, name }, clean:1, fair:2,                                         // hits for three stars, hits for two
+  skin:{ verb:'Skin', t:2 }, loot:[['goat_hide',1,'*'], ['game_meat',[1,2]], ['tusks',1,.3]] })         // '*' = the pelt with its stars, a number = a chance
+```
+Every number of the hunt stands there and nowhere else. `WildlifeDirector.hit(a,dmg,from,{ k:'ball|shot|blade|blast', z, shot, heavy, above })` is the only way to hurt an animal; `a.say_` tells main.js what to show. The kill is `fallen()`, ready for the knife when `a.down`. Skinning: `skinPose/skinHands` in main.js, pose `skn` in `human_poses.js`; hit or dodge drops it at once. What he carries is `S.game`, sold in the tab Your hunt. Feathers, hair, knife glint, bundle: `hunt_fx.js`.
 
 ### A hunting job: `hunting.js`; its keeper's stall: `hunting_huts.js`
 ```js
