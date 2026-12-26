@@ -13,8 +13,8 @@ const BODY={cq:'plate',ir:'plate',dr:'plate',co:'mail',lb:'hide',ni:'hide'},ROLE
 const HARD=/^(deck|wood|dock|room|stone|rock|metal|roof)$/,GRAB=['grabRock','grabWood','grabRope','grabRock'];
 /* weapons: how heavy the grip, what the draw is made of */
 const GUNS=/^(flintlock|duelling|blunderbuss|rifle|volley|harpoon)$/,SCAB=/^(dagger|shortsword|rapier|sabre|cutlass|greatsword)$/;
-/* the loading motion (human_holds.js, RK): what is heard at which part of it. Third number: how long the sound itself takes until it strikes */
-const LOAD=[[.03,'cloth',0,.016],[.11,'pouch',0,.05],[.315,'powderPour',0,.075],[.375,'loadBall',0,.05],[.42,'ramTap',.05,.1],[.54,'ramTap',.05,.115],[.80,'frizzen',.028,.07],[.885,'cock',.075,.085]];
+/* the loading motion (human_load.js, LOADING): what is heard at which part of it. Third number: how long the sound itself takes until it strikes */
+const LOAD=[[.03,'cloth',0,.016],[.11,'pouch',0,.05],[.315,'powderPour',0,.075],[.375,'loadBall',0,.05],[.47,'ramTap',.05,.1],[.585,'ramTap',.05,.115],[.80,'frizzen',.028,.07],[.885,'cock',.075,.085]];
 /** what a blow meets on this man: marines and bosses wear steel, pirates leather */
 const armourOf=h=>{const m=matOf(h);return h.foe?.boss||h.role=='navy'?'plate':m=='cloth'&&!/skeleton|drowned/.test(h.role||'')?'hide':m};
 const femOf=h=>isFem(h.role==='drowned'?'pirate':h.role,h.variant);

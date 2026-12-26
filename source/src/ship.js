@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Climb } from './climb.js';
+import { shipLedges } from './ledge_registry.js';
 import { clamp,lerp,sat,smooth,rng,fbm,noise2,Builder,bakeTex,kickTex,G } from './util.js';
 import { makeClassShip,galleonLod,layoutOf,SPEC } from './ship_class.js';
 import { Sculpt,FIG } from './ship_sculpt.js';
@@ -10,7 +11,8 @@ import { Carve,sp,spiral,shell,crest,drop,hance,console_ } from './ship_trim.js'
 import { makeCrew } from './ship_crew.js';
 import { WEARF } from './ship_cloth.js';
 import { wear } from './ship_art.js';
-import {Spr,Tackle,Fall,Trim,Strike,Rudder,leeOf,sstep} from './ship_move.js';
+import {galGuard,stayTop} from './ship_sailcheck.js';
+import {Spr,Tackle,Fall,Trim,Strike,Rudder,SAILG,braced,BRACE,sstep} from './ship_move.js';
 export { harbourShips,warmClass,layoutOf,SPEC,SHOWPIECES,CLASSES,LOD } from './ship_class.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), PI=Math.PI, UP=V(0,1,0);
 /* ================= hull form (ship-local: +Z bow, +X port, waterline y=0) ================= */
@@ -64,7 +66,7 @@ const SOLIDS=[...COLLIDERS.filter(c=>c.r&&!(c.x===0&&(c.z===MM.z||c.z===FM.z||c.
 const BSP=AX.bs,RIG=z=>half(3.66,z)+.34;
 /** tops you can stand on: [x,z,hx,hz,y] */
 export const TOPS=[[0,MM.z+.05,1.15,1.1,MM.top+.01],[0,FM.z+.05,1.15,1.1,FM.top+.01],[0,MM.z+.47,.8,.52,MM.xt+.05],[0,FM.z+.47,.8,.52,FM.xt+.05]];
-const yOfs=[.5,.36,.225],yRad=[.17,.13,.09];
+const yOfs=[.63,.49,.39],yRad=[.17,.13,.09];
 function shipClimb(){const faces=[],beams=[],ledges=[],yards=[];
   for(const m of[MM,FM]){const fore=m===FM,za=fore?3.6:-5.2,zc=fore?6.25:-2.5,ty=m.top,z1=m.z+.4;
     for(const s of[-1,1]){const zm=(za+zc)/2,x=RIG(zm);
@@ -78,7 +80,7 @@ function shipClimb(){const faces=[],beams=[],ledges=[],yards=[];
   // up onto the heel behind the bitts or from either side, then out along the spar to the cap and on along the jib-boom
   const t1=AX.th+.075,t2=t1+.10,h0=AX.top(AX.th+.01),h1=AX.top(t1),h2=AX.top(t2),bt=[0,AX.bittH-.02,AX.bittZ];ledges.push({ax:-.42,ay:AX.bittH-.24,az:bt[2]-.1,bx:.42,by:AX.bittH-.24,bz:bt[2]-.1,nx:0,nz:-1,kind:'beam',part:'bowsprit heel'});for(const s of[-1,1])ledges.push({ax:s*.3,ay:h1[1],az:h1[2],bx:s*.3,by:h2[1],bz:h2[2],nx:s,nz:0,kind:'beam',part:'bowsprit heel'});const dn=(p,r)=>[p[0],p[1]-r+.012,p[2]];beams.push({a:dn(AX.top(AX.th+.045),.24),b:dn(AX.top(.622),.24),r:.24,kind:'bowsprit'},{a:dn(AX.top(.63),.12),b:dn(AX.top(.975),.12),r:.12,kind:'jibboom'});
   for(const s of[-1,1]){let p=null;for(let i=0;i<=22;i++){const z=lerp(-16.4,14.8,i/22),q=[s*(half(railY(z),z)-.12),railY(z)+.085,z];if(p&&Math.abs((p[2]+z)/2-GATE.z)>1.45)beams.push({a:p,b:q,r:.22,kind:'caprail'});p=q}}
-  return{faces,beams,ledges,yards}}
+  shipLedges({ledges},{rail:railY,half,z0:-16.2,z1:14.6,gate:[GATE.z,1.45]});return{faces,beams,ledges,yards}}
 /* ================= geometry helpers ================= */
 const R=rng(77),rr=(a,b)=>a+(b-a)*R();
 function setUV(g,f){const p=g.attributes.position,n=p.count,a=new Float32Array(n*2);for(let i=0;i<n;i++){const u=f(p.getX(i),p.getY(i),p.getZ(i),i);a[i*2]=u[0];a[i*2+1]=u[1]}g.setAttribute('uv',new THREE.BufferAttribute(a,2));return g}
@@ -362,7 +364,7 @@ function buildGeo(){
   // ================= masts, yards =================
   const yaw=(x,z0,off)=>[x*Math.cos(BR)+off*Math.sin(BR),z0-x*Math.sin(BR)+off*Math.cos(BR)];
   const RP=(s,z)=>[s*(half(railY(z),z)-.1),railY(z)+.06,z];
-  const yOff=[.5,.78,1.0],mastZ=m=>[m.z,m.z+.4,m.z+.66],SQ=[];
+  const SY0=(A,E,m,k)=>stayTop(A,E,m,k,[m.top-.2,m.xt-.4][k]),mastZ=m=>[m.z,m.z+.4,m.z+.66],SQ=[];
   for(const m of[MM,FM]){const fore=m===FM,bw=(m===MM?1:.94),T=fore?F:B;
     const TW_=(g,o)=>fore?F.add('wood',g,{...o,c:new THREE.Color(o.c??TAR).multiplyScalar(rr(.9,1.1)).getHex()}):W(g,o);const TI=(g,o)=>fore?F.add('iron',g,{c:IR,...o}):I(g,o);
     const zz=mastZ(m),y0=MAIN;
@@ -382,13 +384,13 @@ function buildGeo(){
     for(const s of[-1,1])TW_(cbox(.09,.15,1.15,.02),{p:[s*.2,m.xt-.12,zz[1]+.1]});for(const z of[-.35,.12,.5])TW_(cbox(1.7-.2*Math.abs(z),.08,.1,.02),{p:[0,m.xt,zz[1]+z]});TW_(cbox(.34,.16,.62,.03),{p:[0,m.xt+1.3,zz[1]+.13]});
     TW_(tube([V(0,m.xt-.3,zz[2]),V(0,m.xt+3,zz[2]),V(0,m.truck,zz[2])],t=>.135-.085*t,10),{c:0x7a5a3c});TW_(lathe([[0,0],[.1,.0],[.13,.05],[.1,.1],[0,.12]],10),{p:[0,m.truck,zz[2]],c:0xb08a3c});
     // yards
-    for(let k=0;k<3;k++){const y=m.ys[k],w=m.hw[k],q=[.17,.13,.09][k],P=[];for(let i=0;i<=10;i++){const x=(i/10*2-1)*w,[X,Z]=yaw(x,zz[k],yOff[0]*[1,.72,.45][k]);P.push(V(X,y,Z))}const fk=fore&&k,A=(g,o)=>{(k?TW_:W)(g,o);tagG((fk?F:B).b.wood,zz[k],1)},J=(g,o)=>{(k?TI:I)(g,o);tagG((fk?F:B).b.iron,zz[k],1)},K1=k?zz[k-1]:zz[0];A(tube(P,t=>q*(1-.5*Math.pow(Math.abs(t*2-1),2)),10),{c:0x5c4430});
-      for(const f of[-.92,-.5,-.12,.12,.5,.92]){const [X,Z]=yaw(f*w,zz[k],yOff[0]*[1,.72,.45][k]);J(lathe([[q*.6,-.04],[q*(1-.5*f*f)+.014,-.04],[q*(1-.5*f*f)+.014,.04],[q*.6,.04]],10),{m:M([X,y,Z],[0,BR,0]).multiply(M([0,0,0],[0,0,PI/2])),c:0x2a2a2e})}
-      A(cbox(.3,.2,yOff[0]*[1,.72,.45][k]+.05,.04),{p:[0,y+.02,zz[k]+yOff[0]*[1,.72,.45][k]*.5],c:TAR});
-      const fw=k===0?w*.95:m.hw[k-1]*.93,fy=m.foot[k],hd=yOff[0]*[1,.72,.45][k]+q*.7,fzb=k?zz[k-1]+yOff[0]*[1,.72,.45][k-1]+.12:zz[0]+hd,fo=(x)=>{const a=yaw(x,k?zz[k-1]:zz[0],k?yOff[0]*[1,.72,.45][k-1]+.16:hd);return[a[0],fy,a[1]]},ho=x=>{const a=yaw(x,zz[k],hd);return[a[0],y-q*.55,a[1]]};
-      SQ.push({k,fore,c:[ho(w*.94),ho(-w*.94),fo(-fw),fo(fw)],type:0,depth:[2.6,2.55,2.1][k],flag:(k===1?1:0)+(fore&&k?2:0)});
+    for(let k=0;k<3;k++){const y=m.ys[k],w=m.hw[k],q=[.17,.13,.09][k],q0=k?[.17,.13,.09][k-1]:0,P=[];for(let i=0;i<=10;i++){const x=(i/10*2-1)*w,[X,Z]=yaw(x,zz[k],yOfs[k]);P.push(V(X,y,Z))}const fk=fore&&k,A=(g,o)=>{(k?TW_:W)(g,o);tagG((fk?F:B).b.wood,zz[k],1)},J=(g,o)=>{(k?TI:I)(g,o);tagG((fk?F:B).b.iron,zz[k],1)},K1=k?zz[k-1]:zz[0];A(tube(P,t=>q*(1-.5*Math.pow(Math.abs(t*2-1),2)),10),{c:0x5c4430});
+      for(const f of[-.92,-.5,-.12,.12,.5,.92]){const [X,Z]=yaw(f*w,zz[k],yOfs[k]);J(lathe([[q*.6,-.04],[q*(1-.5*f*f)+.014,-.04],[q*(1-.5*f*f)+.014,.04],[q*.6,.04]],10),{m:M([X,y,Z],[0,BR,0]).multiply(M([0,0,0],[0,0,PI/2])),c:0x2a2a2e})}
+      A(cbox(.3,.2,yOfs[k]+.05,.04),{p:[0,y+.02,zz[k]+yOfs[k]*.5],c:TAR});
+      const fw=k===0?w*.95:m.hw[k-1]*.93,fy=m.foot[k],hd=yOfs[k]+q*.7,fzb=k?zz[k-1]+yOfs[k-1]+.12:zz[0]+hd,fo=(x)=>{const a=yaw(x,k?zz[k-1]:zz[0],k?yOfs[k-1]+q0+.11:hd);return[a[0],fy,a[1]]},ho=x=>{const a=yaw(x,zz[k],hd);return[a[0],y-q*.55,a[1]]};
+      SQ.push({k,fore,g:galGuard(m,k,{half,stay:(q=>[k<2?SY0(q[0],q[1],m,k):q[0],q[1]])((fore?[[0,m.top+1,m.z+.3],AX.top(.34),[0,m.xt+.7,m.z+.55],AX.top(.585),[0,m.truck-.7,m.z+.66],AX.top(.965)]:[[0,m.top+1,m.z+.3],[0,4.6,FM.z-.3],[0,m.xt+.7,m.z+.55],[0,FM.top+.6,FM.z-.22],[0,m.truck-.8,m.z+.66],[0,FM.xt+.1,FM.z+.2]]).slice(k*2,k*2+2))}),c:[ho(w*.94),ho(-w*.94),fo(-fw),fo(fw)],type:0,depth:[2.6,2.55,2.1][k],flag:(k===1?1:0)+(fore&&k?2:0)});
       // rigging of the yard
-      const rk=fore&&k?rF:r;for(const s of[-1,1]){const E=x=>{const a=yaw(x,zz[k],yOff[0]*[1,.72,.45][k]);return[a[0],y,a[1]]},e=E(s*w*.95),capY=k===0?ty+1.9:k===1?m.xt+1.25:m.truck-1.2;rk.tag([1,zz[k],1,zz[k],0],()=>rk.r2(e,[s*(k===2?.05:.1),capY,zz[Math.min(2,k)]+(k===2?.03:.1)],.013,.1,TAR));rk.T=[1,zz[k],1,zz[k],1];
+      const rk=fore&&k?rF:r;for(const s of[-1,1]){const E=x=>{const a=yaw(x,zz[k],yOfs[k]);return[a[0],y,a[1]]},e=E(s*w*.95),capY=k===0?ty+1.9:k===1?m.xt+1.25:m.truck-1.2;rk.tag([1,zz[k],1,zz[k],0],()=>rk.r2(e,[s*(k===2?.05:.1),capY,zz[Math.min(2,k)]+(k===2?.03:.1)],.013,.1,TAR));rk.T=[1,zz[k],1,zz[k],1];
         // foot ropes
         for(const [a,b] of[[.06,.5],[.5,.96]]){rk.r2([E(s*w*a)[0],y,E(s*w*a)[2]-.05],[E(s*w*b)[0],y,E(s*w*b)[2]-.05],.013,.62,TAR)}const h=E(s*w*.5);rk.r2(h,[h[0],y-.05,h[2]-.05],.012,0,TAR);rk.T=null;
         // braces
@@ -396,7 +398,7 @@ function buildGeo(){
         // sheets / clewlines
         const cl=fo(s*fw),hc=ho(s*w*.94),kp=k?zz[k-1]:zz[0],id=fore?2:1,LK=[[...cl,kp],[...hc,zz[k]]];rk.K=LK;
         if(k===0){r.M=[id+16,1,1];r.T=[4,0,1,0,0];r.r2(cl,RP(s,m.z-4.6),.02,.12,HEMP);r.r2(cl,RP(s,m.z+(fore?4.4:5.5)),.017,.08,HEMP);r.M=null}
-        else{rk.T=[5,zz[k],1,zz[k],0];rk.r2(cl,[E(s*.5)[0],y-.05,E(s*.5)[2]-.05],.01,.3,HEMP);const g=yaw(s*fw,kp,yOff[0]*[1,.72,.45][k-1]);rk.T=[5,kp,1,kp,0];rk.r2(cl,[g[0],m.ys[k-1]+.1,g[1]],.018,0,HEMP)}
+        else{rk.T=[5,zz[k],1,zz[k],0];rk.r2(cl,[E(s*.5)[0],y-.05,E(s*.5)[2]-.05],.01,.3,HEMP);const g=yaw(s*fw,kp,yOfs[k-1]);rk.T=[5,kp,1,kp,0];rk.r2(cl,[g[0],m.ys[k-1]+.1,g[1]],.018,0,HEMP)}
         rk.M=[id*5,1];rk.T=[4,0,1,0,1];rk.quiet=1;rk.r2([cl[0],cl[1]-.09,cl[2]],[cl[0],cl[1]+.1,cl[2]],.055,0,0x5b4630,6);rk.quiet=0;rk.T=rk.K=rk.M=null;
         const bl=(p,z=.09,pz=zz[k])=>{(fore&&k?F:B).add('wood',new THREE.SphereGeometry(z,7,5),{p,s:[.6,1.25,.85],c:0x5b4630});tagG((fore&&k?F:B).b.wood,pz,1)};bl([e[0],e[1]-.14,e[2]-.05])}}
     // ---- shrouds, channels, deadeyes, ratlines
@@ -424,16 +426,17 @@ function buildGeo(){
   function coilHang(x,y,z,side){const c=[0xa89068,0x8a7350,0xbda67c][Math.floor(R()*3)];const P=[],n=26,w=.085+R()*.03,h=.2+R()*.07;for(let i=0;i<=n;i++){const a=i/n*2*PI*2.0,q=1+.12*Math.sin(i*1.7);const u=Math.sin(a)*w*q,v=-h+Math.cos(a)*h*q,o=(i/n-.5)*.05;P.push(side?V(x-side*(.02+o*.6),y+v,z+u):V(x+u,y+v,z+o))}r.line(P,.017,c,4)}
   // ---- bowsprit + stays
   const bs=t=>V(...AX.top(t));
-  carve(head({...HEAD,stay:[0,FM.top-.3,FM.z+.2]},(P,q,k)=>r.line(P.map(p=>V(...p)),q,k==='tar'?TAR:0x8d7651,P.length>8?4:6)));
+  carve(head({...HEAD,stay:[0,FM.top+1,FM.z+.3]},(P,q,k)=>r.line(P.map(p=>V(...p)),q,k==='tar'?TAR:0x8d7651,P.length>8?4:6)));
+  const SY=(A,E,m,k)=>stayTop(A,E.toArray?.()||E,m,k,[m.top-.2,m.xt-.4][k]);
   const zf=mastZ(FM),zm=mastZ(MM),st=(a,b,w,k=r)=>k.line([V(...a),b.isVector3?b:V(...b)],w,0x1d1813,6);
-  st([0,FM.top-.3,FM.z+.2],bs(.34),.044);st([0,FM.xt-.1,zf[1]+.15],bs(.585),.024,rF);st([0,FM.truck-.7,zf[2]],bs(.965),.018,rF);st([0,FM.truck-1.6,zf[2]],bs(.82),.016,rF);
-  st([0,MM.top-.3,MM.z+.2],[0,4.6,FM.z-.3],.046);st([0,MM.xt-.1,zm[1]+.15],[0,FM.top+.6,FM.z-.22],.024);st([0,MM.truck-.8,zm[2]],[0,FM.xt+.1,zf[1]-.2],.017,rF);
+  st(SY([0,FM.top+1,FM.z+.3],bs(.34),FM,0),bs(.34),.044);st(SY([0,FM.xt+.7,zf[1]+.15],bs(.585),FM,1),bs(.585),.024,rF);st([0,FM.truck-.7,zf[2]],bs(.965),.018,rF);st([0,FM.truck-1.6,zf[2]],bs(.82),.016,rF);
+  st(SY([0,MM.top+1,MM.z+.3],[0,4.6,FM.z-.3],MM,0),[0,4.6,FM.z-.3],.046);st(SY([0,MM.xt+.7,zm[1]+.15],[0,FM.top+.6,FM.z-.22],MM,1),[0,FM.top+.6,FM.z-.22],.024);st([0,MM.truck-.8,zm[2]],[0,FM.xt+.1,zf[1]-.2],.017,rF);
   // ---- gaff + boom (swung to port)
   const BZ=MM.z-.35,G0=[0,12.3,MM.z-.35],G1=[1.7,16.9,-9.1],B0=[0,8.1,MM.z-.35],B1=[2.6,9.0,-12.7];W(tube([V(...G0),V(...G1)],t=>.12-.05*t,8),{c:0x5c4430});tagG(B.b.wood,BZ,2);W(tube([V(...B0),V(...B1)],t=>.13-.05*t,8),{c:0x5c4430});tagG(B.b.wood,BZ,2);for(const p of[G0,B0]){W(cbox(.5,.18,.3,.05),{p:[p[0],p[1],p[2]+.05],c:TAR});tagG(B.b.wood,BZ,2)}
   r.T=[2,BZ,0,BZ,1];st([0,MM.top+1.8,MM.z],G1,.015);st([0,MM.top+1.8,MM.z],V(.85,14.6,-5.9),.013);r.r2([0,MM.top+1.2,MM.z-.2],B1,.014,.3,TAR);r.T=[2,BZ,1,BZ,0];for(const s of[-1,1]){r.r2(B1,RP(s,-15.4),.015,.12,HEMP);r.r2(G1,RP(s,-14.9),.012,.4,HEMP)}r.T=null;
   SQ.push({type:2,c:[[0,12.0,MM.z-.4],[1.62,16.45,-8.9],[2.5,9.15,-12.3],[.02,8.4,MM.z-.4]],depth:.85,flag:0});
-  const J=(h,t,c,d)=>{const T=bs(t).add(V(0,.05,0));SQ.push({type:1,c:[h,h,c,T.toArray()],depth:d,flag:0});r.K=[[...c,0],[...T.toArray(),0]];r.M=[0,0,1];r.T=[6,0,1,0,0];r.r2(c,RP(1,c[2]-2.6),.016,.05,HEMP);r.r2(c,RP(-1,c[2]-2.4),.014,.3,HEMP);r.T=r.K=r.M=null};
-  J([0,10.9,7.6],.36,[.75,6.2,10.4],.5);J([0,16.3,7.75],.64,[1.75,6.9,11.6],.85);J([0,20.9,8.0],.96,[2.75,8.0,13.2],1.1);
+  const J=(a,sf,c,d)=>{/* hanked to its own stay, just under it */const e=bs(sf),on=(q,o)=>[0,lerp(a[1],e.y,q)-o,lerp(a[2],e.z,q)-o*.75],h=on(.19,.07),T=V(...on(.975,.05));SQ.push({type:1,c:[h,h,c,T.toArray()],depth:d,flag:0});r.K=[[...c,0],[...T.toArray(),0]];r.M=[0,0,1];r.T=[6,0,1,0,0];r.r2(c,RP(1,c[2]-2.6),.016,.05,HEMP);r.r2(c,RP(-1,c[2]-2.4),.014,.3,HEMP);r.T=r.K=r.M=null};
+  J(SY([0,FM.top+1,FM.z+.3],bs(.34),FM,0),.34,[.75,6.2,10.4],.5);J(SY([0,FM.xt+.7,zf[1]+.15],bs(.585),FM,1),.585,[1.75,6.9,11.6],.85);J([0,FM.truck-.7,zf[2]],.965,[2.75,8.0,13.2],1.1);
   // flags: jolly roger on the main truck, long pennant on the fore, two small telltales in the shrouds
   const mz=zm[2];SQ.push({type:3,c:[[0,MM.truck-.1,mz],[0,MM.truck-.1,mz],[0,MM.truck-1.95,mz],[0,MM.truck-1.95,mz]],depth:2.9,flag:1});SQ.push({type:3,c:[[0,FM.truck-.05,zf[2]],[0,FM.truck-.05,zf[2]],[0,FM.truck-.6,zf[2]],[0,FM.truck-.6,zf[2]]],depth:4.6,flag:4+2});
   for(const s of[-1,1]){const lo=V(s*(half(3.75,-4.68)+.34),4.37,-4.68),hi=V(s*.2,MM.top-.29,MM.z-.2),p=lo.clone().lerp(hi,.31).toArray(),q=lo.clone().lerp(hi,.245).toArray();SQ.push({type:3,c:[p,p,q,q],depth:1.05,flag:4+8})}
@@ -494,10 +497,10 @@ function buildGeo(){
   // port lid: hinge at origin, hangs down when open
   const Cl=new Builder();Cl.add('wood',cbox(.06,.6,.74,.02),{p:[0,.3,0],c:0xffffff});for(const z of[-.335,.335])Cl.add('wood',cbox(.028,.6,.075,.01),{p:[.04,.3,z],c:0xd8d0c8});for(const y of[.04,.56])Cl.add('wood',new THREE.BoxGeometry(.028,.075,.60),{p:[.04,y,0],c:0xd8d0c8});for(const z of[-.19,.19])for(const e of[-1,1])Cl.add('wood',new THREE.BoxGeometry(.016,.50,.05),{p:[e>0?.055:-.034,.27,z],c:e>0?0x2a2a2e:0x4a4038});
   // ================= sails =================
-  const SG={ms:[],p:[],uv:[],c0:[],c1:[],c2:[],c3:[],m:[],d:[],ix:[]};SQ.forEach((s,k)=>{const nu=s.type===0?28:s.type===3?(s.flag&8?8:22):16,nv=s.type===0?14:s.type===3?(s.flag&8?1:5):16,b=SG.p.length/3,D=(a,q)=>Math.hypot(a[0]-q[0],a[1]-q[1],a[2]-q[2]);const w=s.type===3?s.depth:Math.max(D(s.c[0],s.c[1]),D(s.c[3],s.c[2])),h=s.type===3?D(s.c[0],s.c[3]):Math.max(D(s.c[0],s.c[3]),D(s.c[1],s.c[2]));
-    for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=i/nu,v=j/nv;SG.p.push(...s.c[0]);SG.uv.push(u,v);for(let q=0;q<4;q++)SG['c'+q].push(...s.c[q]);SG.ms.push(5*(s.type===0?(s.fore?2:1):s.type===1?2:s.type===2?1:s.c[0][2]>2?2:1),0);SG.m.push(s.type,s.depth,k*1.37+.4,s.flag);SG.d.push(w,h)}
+  const SG={ms:[],p:[],uv:[],c0:[],c1:[],c2:[],c3:[],m:[],d:[],g:[],h:[],ix:[]};SQ.forEach((s,k)=>{const nu=s.type===0?28:s.type===3?(s.flag&8?8:22):16,nv=s.type===0?14:s.type===3?(s.flag&8?1:5):16,b=SG.p.length/3,D=(a,q)=>Math.hypot(a[0]-q[0],a[1]-q[1],a[2]-q[2]);const w=s.type===3?s.depth:Math.max(D(s.c[0],s.c[1]),D(s.c[3],s.c[2])),h=s.type===3?D(s.c[0],s.c[3]):Math.max(D(s.c[0],s.c[3]),D(s.c[1],s.c[2]));
+    for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=i/nu,v=j/nv;SG.p.push(...s.c[0]);SG.uv.push(u,v);for(let q=0;q<4;q++)SG['c'+q].push(...s.c[q]);SG.ms.push(5*(s.type===0?(s.fore?2:1):s.type===1?2:s.type===2?1:s.c[0][2]>2?2:1),0);SG.m.push(s.type,s.depth,k*1.37+.4,s.flag);SG.d.push(w,h);const g=s.g||[0,0,0,0,0,0,0,0];SG.g.push(g[0],g[1],g[2],g[3]);SG.h.push(g[4],g[5],g[6],g[7])}
     for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=b+j*(nu+1)+i,c=a+nu+1;SG.ix.push(a,a+1,c,a+1,c+1,c)}});
-  const sg=new THREE.BufferGeometry(),at=(k,a,n)=>sg.setAttribute(k,new THREE.Float32BufferAttribute(a,n));at('position',SG.p,3);at('normal',SG.p.map((_,i)=>i%3===2?1:0),3);at('uv',SG.uv,2);for(let q=0;q<4;q++)at('c'+q,SG['c'+q],3);at('aM',SG.m,4);at('aMs',SG.ms,2);at('aDim',SG.d,2);sg.setIndex(SG.ix);sg.boundingSphere=new THREE.Sphere(V(0,14,4),30);sg.boundingBox=new THREE.Box3(V(-12,2,-18),V(12,30,31));
+  const sg=new THREE.BufferGeometry(),at=(k,a,n)=>sg.setAttribute(k,new THREE.Float32BufferAttribute(a,n));at('position',SG.p,3);at('normal',SG.p.map((_,i)=>i%3===2?1:0),3);at('uv',SG.uv,2);for(let q=0;q<4;q++)at('c'+q,SG['c'+q],3);at('aM',SG.m,4);at('aMs',SG.ms,2);at('aDim',SG.d,2);at('aG',SG.g,4);at('aH',SG.h,4);sg.setIndex(SG.ix);sg.boundingSphere=new THREE.Sphere(V(0,14,4),30);sg.boundingBox=new THREE.Box3(V(-12,2,-18),V(12,30,31));
   const mg=(bld,all)=>{const o={};for(const k in bld.b){if(k==='wood'||k==='iron')for(const g of bld.b[k]){const n=g.attributes.position.count;g.attributes.aPv||g.setAttribute('aPv',new THREE.BufferAttribute(new Float32Array(n*2),2));if(all||bld===B){const a=new Float32Array(n*2),v=all?2:mastOf(g);if(v)for(let i=0;i<n;i++)a[i*2]=v*5;g.setAttribute('aMs',new THREE.BufferAttribute(a,2))}}o[k]=mergeGeometries(bld.b[k]);{const L=o[k].userData.sl=[];let n=0;for(const g of bld.b[k]){const c=g.attributes.position.count,t=g.userData.sl;if(t){const e=L.at(-1);if(e&&e[0]===t&&e[1]+e[2]===n)e[2]+=c;else L.push([t,n,c])}n+=c}}o[k].computeBoundingSphere()}return o};
   const nm=new THREE.PlaneGeometry(1.9,.24);nm.applyMatrix4(TF(0,4.96+.0,.1).multiply(M([0,0,0])));
   DBG=globalThis.__gd&&{geoms:[...Object.entries(B.b),...Object.entries(F.b)].flatMap(([k,L])=>L.map(g=>({g,k}))),ropes:[...r.E,...rF.E],SQ};
@@ -543,17 +546,17 @@ vec3 ropP(vec3 p,vec2 a){float k=floor(a.y*.5),w=a.y-2.*k;if(k<3.5)return trmP(p
 const SAILV=/*glsl*/`
 ${MASTV}
 attribute vec3 c0,c1,c2,c3;attribute vec4 aM;attribute vec2 aDim;uniform float uSet,uT,uGust,uBroke,uDraw,uYaw,uGz,uJib,uHst;uniform vec3 uWL;uniform mat4 uFore;
-${TRIMV}vec3 C0,C1,C2,C3;
-void trmC(){C0=c0;C1=c1;C2=c2;C3=c3;if(aM.x<.5&&aM.w>15.5){vec2 a=vec2(floor(aM.w/16.)*.05-10.,3.);C0=trmP(c0,a);C1=trmP(c1,a);C2=trmP(c2,a);C3=trmP(c3,a);}else if(aM.x<.5){vec3 m=(c0+c1)*.5;vec2 a=vec2(m.z-m.x*6.6166,3.);C0=trmP(c0,a);C1=trmP(c1,a);m=(c2+c3)*.5;a.x=m.z-m.x*6.6166;C2=trmP(c2,a);C3=trmP(c3,a);}else if(aM.x<1.5)C2=trmP(c2,vec2(0.,7.));else if(aM.x<2.5){vec2 a=vec2(uGz,5.);C0=trmP(c0,a);C1=trmP(c1,a);C2=trmP(c2,a);C3=trmP(c3,a);}}
+${TRIMV}${SAILG}vec3 C0,C1,C2,C3;float pz_=0.;
+void trmC(){C0=c0;C1=c1;C2=c2;C3=c3;if(aM.x<.5&&aM.w>15.5){vec2 a=vec2(floor(aM.w/16.)*.05-10.,3.);pz_=a.x;C0=trmP(c0,a);C1=trmP(c1,a);C2=trmP(c2,a);C3=trmP(c3,a);}else if(aM.x<.5){vec3 m=(c0+c1)*.5;vec2 a=vec2(m.z-m.x*6.6166,3.);pz_=a.x;C0=trmP(c0,a);C1=trmP(c1,a);m=(c2+c3)*.5;a.x=m.z-m.x*6.6166;C2=trmP(c2,a);C3=trmP(c3,a);}else if(aM.x<1.5)C2=trmP(c2,vec2(0.,7.));else if(aM.x<2.5){vec2 a=vec2(uGz,5.);C0=trmP(c0,a);C1=trmP(c1,a);C2=trmP(c2,a);C3=trmP(c3,a);}}
 vec3 bil(float u,float v){return mix(mix(C0,C1,u),mix(C3,C2,u),v);}
 float gone(){return aMs.x<4.5?0.:min(1.,aMs.x>9.5?uPart.y:uPart.x);}
 vec3 sailP(float u,float v){float s=uSet,ty=aM.x,ph=aM.z,dn=ty>.5&&ty<1.5?0.:gone(),dw=uDraw*(1.-dn),lf=(1.-dw)*(1.-.6*dn),bd=mix(.07,1.,dw*dw*(3.-2.*dw));vec3 p;trmC();if(ty<.5&&mod(aM.w,4.)>1.5)s*=1.-smoothstep(.05,.8,uBroke);
  if(ty<.5){float s2=mix(.03,1.,s),q=1.-(2.*u-1.)*(2.*u-1.);vec3 F=vec3(sin(uYaw),0.,cos(uYaw));float gore=(1.-s)*s*4.;p=bil(u,v*s2);
   float b=pow(max(sin(3.14159*min(v*.74+.05,1.)),0.),.72);float fl=sin(uT*2.1+ph+v*3.)*.05+sin(uT*4.7+u*7.+ph)*.025*v+lf*(sin(uT*8.3+ph*3.+v*6.-u*4.)*.17+sin(uT*13.1+u*11.+v*3.)*.07)*(.35+.65*v);p.y-=lf*s*aDim.y*.035*q*sin(3.14159*v);
-  p+=F*aM.y*pow(q,.62)*b*s*(.86*uGust*bd+fl);p.y+=aDim.y*((.085+.03*uDraw)*q*v*v*v*s+gore*.08*sin(u*18.85)*sin(u*18.85)*v);p+=F*gore*.35*sin(u*18.85+1.57)*v;
-  float r=(1.-s)*(.17+.05*sin(u*37.+ph)+.03*sin(u*83.));float a=v*6.2832*1.02-1.2;p+=(F*cos(a)*1.0+vec3(0,1,0)*(sin(a)-.55))*r;return p;}
+  float D=aM.y*pow(q,.62)*b*s*(.86*uGust*bd+fl);p.y+=aDim.y*((.085+.03*uDraw)*q*v*v*v*s+gore*.08*sin(u*18.85)*sin(u*18.85)*v);D+=gore*.17*(1.+sin(u*18.85+1.57))*v;p+=F*grd(p,D,pz_,aDim.x*.036,2.*u-1.,v*s2,C0.y);
+  float r=(1.-s)*(.17+.05*sin(u*37.+ph)+.03*sin(u*83.));float a=v*6.2832*1.02-1.2;p+=(F*(cos(a)+.92)+vec3(0,1,0)*(sin(a)+.1))*r;return p;}
  if(ty<1.5){s=uJib;p=C3+(bil(u,v)-C3)*(.12+.88*s);float b=4.*u*(1.-u)*sin(3.14159*min(v*.9,1.))*s*(aM.y*uGust*bd+lf*.45*sin(uT*9.1+ph+u*5.+v*3.));p+=normalize(vec3(1.,0.,-.35))*vec3(b*uLee,0.,b*abs(uLee));p+=vec3(cos(u*6.28)*.11,sin(u*6.28)*.08,0.)*(1.-s);return p;}
- if(ty<2.5){float w=max(s,.05);p=bil(u*w,v);float b=4.*u*(1.-u)*sin(3.14159*(v*.8+.1))*s*(aM.y*uGust*bd+lf*.5*sin(uT*7.7+ph+u*5.+v*2.));p+=vec3(uLee,0.,.1*abs(uLee))*b;p+=vec3(cos(u*6.28),0.,sin(u*6.28))*.12*(1.-s);return p;}
+ if(ty<2.5){float w=max(s,.05);p=bil(u*w,v);float b=4.*u*(1.-u)*sin(3.14159*(v*.8+.1))*s*(aM.y*uGust*bd+lf*.5*sin(uT*7.7+ph+u*5.+v*2.));p+=vec3(uLee,0.,.1*abs(uLee))*b;p+=vec3(cos(u*6.28),0.,sin(u*6.28)-1.)*.12*(1.-s);return p;}
  float fl=aM.w,pen=step(4.,mod(fl,8.));float vv=mix(v,.5,pen*u*.92);p=mix(c0,c3,vv);float L=aM.y;if(mod(floor(fl+.5),2.)>.5){p=mix(p,c0+(c3-c0)*(1.25+.1*vv),uHst);L*=1.-.93*uHst;}if(fl>11.5){float f=aMs.x>9.5?uFel.y:uFel.x;if(abs(f)>.5){if(f*p.x>0.)p=mix(p,mstG(p,0.),.29);else L*=1.-dn;}}else p=mstG(p,0.);if(dn>0.&&(aMs.x>9.5?uPart.y:uPart.x)>1.95)L=0.;vec3 D=normalize(uWL+vec3(0.,-.10-.12*u,0.)),N=normalize(cross(vec3(0,1,0),D));
  p+=D*u*L;p+=N*(sin(u*L*2.6-uT*7.5+ph)*.13+sin(u*L*5.1-uT*11.+v*2.)*.04)*u*min(L,2.4)*.62;p.y+=sin(u*L*2.2-uT*6.+1.)*.05*u*L*.4;return p;}
 /** where a point of cloth goes when its mast does. Jibs come down on the bowsprit instead */
@@ -701,14 +704,14 @@ export function makeShip(renderer,{style='player',cls,cannons=2,name}={}){if(cls
   const rails=[];for(const s of[-1,1])for(let z=-14.4;z<=13.4;z+=1.45){if(Math.abs(z-GATE.z)<1.25)continue;const y=railY(z)+.05;rails.push({x:s*(half(railY(z),z)-.05),y,z,side:s})}
   const cd=shipClimb(),climb=new Climb(cd);climb.nests=[TOPS[0],TOPS[1]].map(t=>({x:t[0],z:t[1],y:t[4],hx:t[2],hz:t[3]}));climb.viewpoints=[{x:0,y:MM.top+.01,z:MM.z+.8,name:'Main top',look:0},{x:0,y:FM.top+.01,z:FM.z+.8,name:'Fore top',look:0},{x:0,y:0,z:0,name:'Bowsprit end',look:0}];{const p=cd.beams.find(b=>b.kind==='jibboom').b;Object.assign(climb.viewpoints[2],{y:p[1]+.12,z:p[2]-.3})}climb.yards=cd.yards;
   // trim: a = yaw of the yards about +Y (BR braced as built); boom and jib clews go to the lee side
-  const trim=new Trim(BR),setTr=()=>{const a=trim.a.x,lee=leeOf(a),bo=lee*(.12+.45*(1-Math.min(1,Math.abs(a)/.85)))-.258*0,r=a-BR,q=-(bo-.258);u.uTrm.value.set(Math.sin(r),Math.cos(r),Math.sin(q),Math.cos(q));u.uLee.value=lee;u.uYaw.value=a;u.uDraw.value=trim.d.x;S.sailTrim=a;
+  const trim=new Trim(BR),setTr=()=>{const a=trim.a.x,lee=trim.lee,bo=lee*(.12+.45*(1-Math.min(1,Math.abs(a)/BRACE)))-.258*0,r=a-BR,q=-(bo-.258);u.uTrm.value.set(Math.sin(r),Math.cos(r),Math.sin(q),Math.cos(q));u.uLee.value=lee;u.uYaw.value=a;u.uDraw.value=trim.d.x;S.sailTrim=a;
     const c=Math.cos(a),n=Math.sin(a);for(const y of cd.yards){for(const[e,w]of[[y.a,-y.w],[y.b,y.w]]){e[0]=w*c+y.off*n;e[1]=y.y;e[2]=y.pz-w*n+y.off*c}}climb.dirty=true};
   /** highest thing to stand on at ship-local x,z no more than .55 above y: decks, plank, tops, cross-trees, yards, bowsprit, cap rail. null over the water */
   const floorAt=(x,z,y)=>{const Y=y+.55;let h=deck.floor(x,z,y,S);for(let i=0;i<TOPS.length;i++){const t=TOPS[i];if(MST[i&1].down)continue;if(t[4]<=Y&&(h==null||t[4]>h)&&Math.abs(x-t[0])<=t[2]&&Math.abs(z-t[1])<=t[3])h=t[4]}
     {const w=AX.walk.at(x,z);if(w!=null&&w<=Y+.3&&(h==null||w>h))h=w}if(broke&&z>4&&y>14.2)return h;const q=climb.beamAt(x,Y-.02,z,.24,.2);if(q&&q.y<=Y&&(h==null||q.y>h))h=q.y;return h};
   S={bow:AX.walk,plank,/** [starboard, port] */planks,plankAt,rails,climb,floorAt,sailTrim:BR,
     /** brace the yards: radians about +Y, -0.85..0.85. a>0 puts the port (+X) yardarm aft, for wind over the starboard side. Eases over about 0.6 s */
-    setTrim(a,now){trim.a.to=clamp(a,-.85,.85);if(now){trim.a.snap(trim.a.to);setTr()}},/** helm -1..1, + turns her to port. The rudder follows; without it the blade follows the turn itself */setRudder(w){rud.set=w},
+    setTrim(a,now){trim.a.to=braced(a);if(now){trim.a.snap(trim.a.to);trim.snap();setTr()}},/** helm -1..1, + turns her to port. The rudder follows; without it the blade follows the turn itself */setRudder(w){rud.set=w},
     /** 0 luffing and flogging .. 1 drawing full */
     setDraw(k,now){trim.d.to=sat(k);if(now){trim.d.snap(trim.d.to);setTr()}},/** entry ports, 2.1 m wide on both sides */gates:[-1,1].map(s=>({side:s,x:s*GX,y:GATE.y,z:GATE.z,hw:GATE.hw})),
     /** shockwave: angular kick in rad/s (roll about the keel, pitch about the beam); rings down on a damped spring in ~3 s */

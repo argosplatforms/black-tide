@@ -24,19 +24,19 @@ A push to `main` puts the game live: Render serves the new `game.html`, and the 
 - `BlackTide-Setup.exe` always lets the player choose drive and folder (`oneClick:false`, `allowToChangeInstallationDirectory:true`). Never a silent install to C:.
 
 **Camera and dialogue**
-- Talking to anybody never zooms or changes the view: quest givers, vendors, shopkeepers, tavern keepers, encounters. (Round 2)
-- Quests are offered with `Accept` and `Decline`. (Round 2)
+- Talking to anybody never zooms or changes the view: quest givers, vendors, shopkeepers, tavern keepers, encounters.
+- Quests are offered with `Accept` and `Decline`.
 
 **Weapons and bodies**
 - Weapons are drawn and put away only by their own key. No timers.
 - A weapon does not turn until it has left its sheath along the sheath's axis (extraction >= 1.0). Putting away: line up first, then slide in.
 - Greatsword and two-handed axe hang on the right upper back, over the cloak.
 - With a one-handed weapon out, the other arm hangs relaxed at the side, never on the hip.
-- Cutting edges lead the swing (dot > 0.92). (Round 2)
+- Cutting edges lead the swing (dot > 0.92).
 - Hands, gauntlets, cloaks, sails and buildings do not pass through each other.
 
 **World**
-- Mostly sunny: 80 to 85 % clear, storms rare and short. (Round 2)
+- Mostly sunny: 80 to 85 % clear, storms rare and short.
 - No lifeless ships except the beached wreck and the Lantern's bow. Invaders come on real ships, the undead dig themselves out.
 - Real money only ever buys looks.
 
@@ -102,4 +102,76 @@ At least 4 variants for anything heard often. A swing peaks when the blade is fa
 ### A place with its own air (cave, tavern, ruin): `ambience.js`
 One entry in `ZONES`: `{ when:e=>..., draft, rock, ev:[{ bank:['bats'], every:[9,22], db:[-15,-10], pass:1 }] }`. Events come at random times, never as a loop.
 
-*Climbing, wildlife, islands, encounters and quests, ship parts: their registries and recipes come with Round 2.*
+### Blows and executions: `human_swords.js`, `human_fin.js`, `stagger.js`
+```js
+// planes D H W R (from the right), b h d V (from the left), O down, U up, or { w, u, arc }
+registerChain('glaive', { like:'heavy', blows:[
+  { cut:'W', t:[woundUp,hitFrom,hitTo,sweepEnd,nextFrom,length], two:true, f:'R', step:.6, th:[-112,92], snd:.29 }, ...], dash:{...}, heavy:{...} })
+registerWeapon('glaive', { like:'greatsword', style:'glaive', poise:.45 })   // poise 1 = one blow puts a man on his knees
+registerExecution({ id:'x', name:'..', front:1, kneel:1, arms:['axe'], two:['axe'], dur:2.4, kill:1.0, dist:1.1,
+  events:[[1.0,'slash',{ limb:'neck', blood:1, slow:1 }]], a:[..], v:[..], W:[..], rel:{ t:1.1, kind:'fall' } })
+```
+`snd` = when the steel is fastest, minus .03 s. The next blow starts where the last one ended. `human_edge.js` turns the cutting edge into the path by itself. Reload stages: `LOADING` in `human_load.js`; the sounds in `foley.js` (`LOAD`) stand at the same times, change both.
+
+### An edge to grab: `ledge_registry.js`
+```js
+registerLedge({ kind:'awning', on:world, a:[x,y,z], b:[x,y,z], out:[nx,nz] })   // or line:[[x,y,z],..] with out or mid:[x,z]
+// kind: roof sill trim awning balcony beam wall gunwale rail bowsprit plank.  foot:false = boots swing free
+```
+In builders `k.ledge(a,b,nx,nz,kind)`, for ships `shipLedges(climb,{ rail, half, z0, z1, gate })`. Tiled roofs and flat tops get theirs by themselves. Nothing that is not registered can be grabbed. No floor behind the edge = nothing to pull up onto.
+
+### Weather: `weather.js`
+```js
+registerSpell('drizzle', { w:30, storm:[.4,.45], sec:[90,150], rain:true, lead:['grey',30,50], say:'A light rain' })
+```
+w = how often. storm: up to .2 fine, .25 grey, over .3 rain (needs `rain:true`), over .6 lightning. Rain is 180 s at most, then 12 to 20 dry minutes.
+
+### A building or prop that costs nothing: `world_batch.js`, `cull.js`
+Fixed parts go into the world's Batch with a key from `LAY`/`INL`: no mesh and no material of its own. Many equal things: one InstancedMesh. A thing that moves or can be taken may be its own mesh; `cull.js` hides it when it is small and far (`mesh.userData.far=true` keeps it). Lamps: `lamp()` plus a glowing material and a halo, never `new PointLight`.
+
+### An encounter: `encounters.js`, scenes in `enc_scenes.js`
+```js
+registerEncounter({ id:'toll', title:'The Toll', where:['plain'], weight:1, cooldown:80,        // beach town plain sea island; minutes
+  cast:[{ id:'m', role:'pirate', name:'The toll keeper', at:[0,-.85], face:0, prog:'halt' }],   // metres from the middle; prog = PROG in human_folk.js
+  props:[{ kind:'toll', at:[0,0] }], call:['m','HALT!'], lines:[['m','The rope is official.']], prompt:'Talk to the toll keeper', talker:'m',
+  offer:{ text:['Five gold to pass.'], accept:'Pay', decline:'Later', more:[['fight','Draw your sword']] },
+  on:{ accept:{ cost:5, xp:45, say:[['m','He paid!']], leave:'stay' }, decline:{ say:[['m','They always say later.']] }, fight:{ fight:['m'], reward:{ gold:30 } } } })
+```
+Outcome: `say cost gold xp goods crate steps reward fight leave again f(E)`. One at a time, 6 to 12 minutes apart, set up out of sight.
+
+### A quest: `quests.js`, on-foot ones in `foot_quests.js`
+```js
+registerQuest({ id:'f7', who:'bo', pre:['k1'], t:'Name', say:[..], end:[..], gold:200, xp:350,
+  steps:[{ type:'go', id:'f7a', mark:{ kind:'overlook', isl:'The Tangle', i:0 }, t:'Go up', see:'What you say there' }] })
+```
+On-foot steps: `go`, `search{r,hint}`, `light{n}`, `den{n,role,name}`, `hunt{id}`; all older step types work too. The window with Accept and Decline, tracker, compass and chart come by themselves. Never a camera move, never a "while you were away" window: elapsed time comes silently from `worldclock.js`.
+
+### A ship part: `ship_addons.js`
+```js
+registerShipSlot({ id:'gear', name:'Deck gear', view:{ t:[1.6,3.4,-4.6], r:3.4, yaw:-.75, pitch:.42 }, none:{ name:'Clear decks', desc:'..' } })
+registerShipAddon({ id:'temple', slot:'lanterns', name:'Temple lanterns', desc:'..', price:1250, lvl:6, stats:{ range:12 },
+  col:[[x,z,r,deckY]], clear:{ mast:1 },            // what it may touch on purpose
+  build({ C, kit, q, put }, ship){ C.use('gold').lathe(..) } })   // C = the carver's bench; replace:1 gives an old id a new shape
+```
+A piece that would hit a mast, yard, sail or bowsprit is left off and named in the console. `ship_sailcheck.js` keeps yards and sails out of the masts and rigging for every class: a new class gives its masts, yards and shrouds there.
+
+### Animals: `wildlife.js`
+```js
+registerAnimal({ id:'goat', body:'deer', move:'quad', biome:['plains'], herd:[3,5], size:[.9,1.1], speed:[1,8], alert:14, hp:30, graze:1.6 })
+HOMES['Skull Isle'].push(['goat', 4])
+```
+A kill calls `qEvent('hunt',{id})`. Bodies and gaits are in `wildlife_rig.js`.
+
+### Land, landmarks, centrepieces, secrets: `island_land.js`, `island_landmarks.js`, `props_pro.js`, `soul_lantern.js`, `cave_life.js`
+```js
+LANDS['X'] = { dir, top, roll, parts:[[u0,v0,u1,v1,R]], hills, cliffs, coves, pools, trails, wild, keep }   // u away from the middle, v sideways
+registerLandmark({ id:'cairn', r:2, name:'Cairn', build(A,o){ /* A.k, A.g(x,z) */ return { spot:[0,-2] } } })
+SPOTS['Skull Isle'].push({ id:'my_cairn', kind:'cairn', at:[70,4], name:'The Lonely Cairn' })               // quests find it in world.landmarks
+registerProp({ id:'obelisk', r:1.6, build(k,g,o){} });  CENTRES['Port Haven'].push({ id:'obelisk', at:[12,30], near:8 })
+SECRETS.push({ id:'x', from:'landmark id', r:[14,24], gold:140 })                                            // seen only in the light of the Lantern of Souls
+TRACES.push({ in:'hall', kind:'camp', name, note })                                                          // what explorers left in a cave
+```
+Docks, shops, chests, quest spots and spawn points of an island never move: old saves and the shared world stand on them. New land goes on the free side.
+
+### A boss arena or a cave room: `arena_sets.js`, `cave_sides.js`
+`ARENA_SETS.push({ isl, at, r, gallery:{ a, d, L, h, key, run, front }, cover, hoard })`: raised gallery with stairs, cover pillars, fire bowls and chests; it finds its own free place. A side chamber with walkway and rope ladder is one entry in `SIDES`.

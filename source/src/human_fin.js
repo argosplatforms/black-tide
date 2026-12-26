@@ -10,6 +10,7 @@ import { loose, LOOSE } from './human_death.js';
 import { ARM_GRIPS } from './arms.js';
 import { fronts } from './human_fin2.js';
 import { backs } from './human_fin_back.js';
+import { kneels } from './human_fin_kneel.js';
 const LEAD=.14,PI=Math.PI,TAU=PI*2,V3=THREE.Vector3,Q4=THREE.Quaternion;
 const ALL=['cutlass','shortsword','rapier','sabre','axe','greatsword','dagger','cudgel'],EDGE=['cutlass','shortsword','sabre','dagger'],POINT=['cutlass','shortsword','rapier','sabre','dagger','greatsword'],HEAVY=['axe','greatsword'],SWING=['cutlass','sabre','axe','greatsword'];
 /** o: wc weapon class, arms list, W weapon keys, foot keys, rel {t, + die() options}, prop, hold (blade stays in the fist, reversed) */
@@ -19,19 +20,22 @@ const F=(id,name,dur,kill,dist,wc,funny,ev,a,v,o={})=>{const arms=o.arms||{any:n
 const JUICE={grab:[0,.06,0],stab:[.06,.26,3],slash:[.07,.30,3.5],crack:[.08,.35,4],shot:[.09,.45,6],kick:[.05,.32,2.5],hit:[.05,.24,2],drop:[0,.20,0],deck:[.10,.60,4],cut:[.10,.40,5]};
 const E=(t,type,o={})=>{const j=JUICE[type]||[0,0,0];return{t,type,blood:0,slow:0,hs:o.slow?Math.max(j[0],.05+o.slow*.09):j[0],sh:j[1],fov:j[2],...o}};
 const EN={h:[0,-.014,0],hr:[0,0,0],sp:[0,0,0],hd:[0,0,0],lf:[.112,-.02],rf:[-.112,.02],lh:0,rh:0,la:null,ra:null,j:0,ey:0,il:0,ir:0};
-const DEF=[...backs(F,E,EN,KNEEL,ALL),...fronts(F,E,EN,KNEEL,ON_BACK)];
+const DEF=[...backs(F,E,EN,KNEEL,ALL),...fronts(F,E,EN,KNEEL,ON_BACK),...kneels(F,E,EN)];
 /** exact times, seconds: hit-stop [t,s], shake [t,a], FOV punch [t,deg], the moment the victim becomes a ragdoll, and from when on the player may walk out of it */
 const stampsOf=f=>{const rel=f.rel?f.rel.t:f.dur,g=k=>f.events.filter(e=>e[k]).map(e=>[+e.t.toFixed(3),+e[k].toFixed(3)]);return{hitstop:g('hs'),shake:g('sh'),fov:g('fov'),release:rel,exit:f.exit?f.exit+LEAD:Math.min(f.dur-.25,Math.max(rel,f.kill)+.55)}};
 /** floor this move needs, in its own frame: [attacker x,z ...], [victim x,z ...] where they stand, and where the man goes down */
 const footOf=f=>{const r=T=>{const o=[];for(const k of T){const x=+k.v[70].toFixed(2),z=+k.v[72].toFixed(2);if(!o.some(q=>Math.hypot(q[0]-x,q[1]-z)<.12))o.push([x,z])}return o},a=r(f.a),v=r(f.v),L=f.rel?.launch,e=v[v.length-1],b=Math.max(...v.map(q=>q[1]));return{a,v,fall:f.stealth?[0,.5]:L?[e[0],b+Math.min(1.3,.35+L[2]*.22)]:[e[0],b+.62]}};
-const BYID=new Map(DEF.map(f=>[f.id,f])),pub=f=>({...pub0(f),front:!!f.front,off:!!f.off,view:f.view||null,foot:footOf(f),stamps:stampsOf(f)}),pub0=({id,name,dur,events,kill,dist,needs,wc,arms,funny,stealth})=>({id,name,dur,events:events.map(e=>({...e})),kill,dist,needs,wc,arms,funny,stealth:!!stealth});
+const BYID=new Map(DEF.map(f=>[f.id,f])),pub=f=>({...pub0(f),front:!!f.front,kneel:!!f.kneel,off:!!f.off,view:f.view||null,foot:footOf(f),stamps:stampsOf(f)}),pub0=({id,name,dur,events,kill,dist,needs,wc,arms,funny,stealth})=>({id,name,dur,events:events.map(e=>({...e})),kill,dist,needs,wc,arms,funny,stealth:!!stealth});
 export const FINISHERS=DEF.map(pub);
+/** one finisher more, played, chosen, aimed at and sent to the others like the rest. {id, name, dur, kill, dist, arms:[weapon ids] or null for any, front, kneel, stealth, funny, events:[[t,type,{limb,dir,blood,slow}]], a:[keys of the attacker], v:[keys of the victim], W:[keys of the weapon], two:[ids held in both fists], rel:{t,kind,dir,force,launch}, exit, view:[side,height]}.
+ *  Notation: head of this file and human_fin2.js. Attacker at the origin looking +z, victim dist ahead; front: he looks back (root yaw PI); kneel: he starts on his knees, first key {t:0,...DOWN} (human_fin_kneel.js) */
+export function registerExecution({id,name,dur,kill,dist=1.1,arms=null,wc='edge',funny=false,events=[],a,v,...o}){if(!id||!a?.length||!v?.length||!(dur>0&&kill>0&&kill<dur)||BYID.has(id))throw new Error('registerExecution '+id+': '+(BYID.has(id)?'there is one already':'needs a, v, dur and kill'));const f=F(id,name||id,dur,kill,dist,arms?wc:'any',funny,events.map(([t,k,q])=>E(t,k,q||{})),a,v,{...o,...(arms?{arms}:{}),...(o.front?{front:1}:{})});DEF.push(f);BYID.set(id,f);const p=pub(f);FINISHERS.push(p);return p}
 /** too long to put to the back of a head at arm's length */
 const LONG=new Set(['long','rifle','blunderbuss','mortar','harpoon']);
 const fits=(f,arm)=>!f.arms||f.arms.includes(arm);
 /** what suits the weapon in hand. gun: 'pistol'|'long'|null */
 /** front: he looks at you (new, face to face); off: a pistol is at hand for the left */
-export const finishersFor=(arm,{gun=null,stealth=false,front=false,off=false}={})=>FINISHERS.filter(f=>f.front===!!front&&(!f.off||off)&&(stealth?f.stealth:!f.stealth&&(f.wc==='any'||(f.wc==='gun'?!!gun&&!LONG.has(gun):!gun&&!!arm&&fits(f,arm)))));
+export const finishersFor=(arm,{gun=null,stealth=false,front=false,off=false,kneel=false}={})=>FINISHERS.filter(f=>f.front===!!front&&f.kneel===!!kneel&&(!f.off||off)&&(stealth?f.stealth:!f.stealth&&(f.wc==='any'||(f.wc==='gun'?!!gun&&!LONG.has(gun):!gun&&!!arm&&fits(f,arm)))));
 // ---------------------------------------------------------------- feet
 /** Feet belong to the ground, not to the body. Where the shared move wants a foot is only a wish: a foot that carries weight stays where it stands in the room, and when the wish has gone too far it takes a real step after it.
  *  The caller moves both roots after our update, so this frame's root is foreseen from the last ones (exact once the walk-in is over) */

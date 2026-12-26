@@ -1,7 +1,7 @@
 // Quest data only. Steps run in order; each is one job. See LORE.md for names and tone.
 // step types: clear{isl} boss{id} relic{id} take{id,where} loot{style,n} sink{style,n} goods{g,n} cap{n} crate{n} game{id?,n} spot{n}
 // Quests belong to each player. Nothing here may change the world for anybody else.
-export const LINES={king:{name:"The King's Share",col:'#ffd15c'},cargo:{name:'Loose Cargo',col:'#9fd4ff'},pretty:{name:'Pretty Things',col:'#ffb0c4'},powder:{name:'Better Powder',col:'#ffab70'},isles:{name:'A Place of Your Own',col:'#a9e08a'},odd:{name:'Odd Jobs',col:'#d8c6ff'}};
+export const LINES={king:{name:"The King's Share",col:'#ffd15c'},cargo:{name:'Loose Cargo',col:'#9fd4ff'},pretty:{name:'Pretty Things',col:'#ffb0c4'},powder:{name:'Better Powder',col:'#ffab70'},isles:{name:'A Place of Your Own',col:'#a9e08a'},odd:{name:'Odd Jobs',col:'#d8c6ff'},foot:{name:'On Foot',col:'#c9e27a'}};
 /** quest givers who are not among the nine of Port Haven: they stand on the other two big islands */
 export const GIVERS={
  lucia:{name:'Lucia Ferrant',title:'Clerk of Claims',town:'Saint Orlane',role:'townswoman',seed:204,hi:'Good day, Captain. Please have your papers ready.'},
@@ -30,4 +30,11 @@ export const QUESTS=[
  {id:'o1',line:'odd',who:'hob',pre:['k1'],t:'Beginner\'s Luck',say:["You want to know who's a good captain? Don't watch them sail. Watch them play cards.","Go into the casino and win three games. Any game you like. If you run out of money, you didn't learn it from me."],end:["Three wins! You're either very lucky or very sneaky. Around here we respect both.","Here, have a drink on me."],steps:[{type:'game',n:3,t:'Win 3 casino games'}],gold:90,xp:220,gift:{n:'Old Hob buys you a drink'}},
  {id:'o2',line:'odd',who:'dessa',pre:['k1'],t:'See the Sights',say:["I make maps of odd places, because odd places are where the good salvage is. My knees are too old for climbing now, though.","Visit five interesting spots on the small islands and tell me what you find there. I'll pay you for the stories."],end:["A real ghost village? And you just walked in? Ha!","That's going straight on the map. Thank you, Captain."],steps:[{type:'spot',n:5,t:'Explore 5 points of interest'}],gold:200,xp:360,gift:{n:'Dessa\'s marks on your map'}}
 ];
+/* ---- adding a quest: one entry, from any file that main.js loads ----
+   registerQuest({ id, who, t, say:[..], steps:[..], end:[..], gold, xp, gift, line:'foot', pre:[..] })
+   who = one of the nine of Port Haven (cast.js) or of GIVERS. steps = {type, id?, isl?, n?, t}. Types on foot, found and drawn by encounters.js:
+   go{mark} search{mark,r} light{mark,n} den{mark,role,n} hunt{id,mark}   mark = {kind,isl,i,i2}: a landmark of that kind (world.landmarks), or free ground on that island */
+const STEP_NEED={clear:['isl'],boss:['id'],relic:['id'],take:['id'],bring:['id','who'],loot:['style','n'],sink:['style','n'],goods:['g','n'],go:['id','mark'],search:['id','mark'],light:['id','mark','n'],den:['id','mark','n'],hunt:['id','mark']};
+export function registerQuest(q){const bad=m=>{throw new Error('quest '+(q.id||'?')+': '+m)};for(const k of['id','who','t','say','steps','end'])if(!q[k])bad('no '+k);if(QUESTS.some(o=>o.id==q.id))bad('this id exists already');
+  q.line??='foot';q.gold??=150;q.xp??=q.gold*1.6|0;if(!LINES[q.line])bad('no line '+q.line);for(const p of q.pre||[])if(!QUESTS.some(o=>o.id==p))bad('needs '+p+', which is not there');for(const s of q.steps){if(!s.t)bad('a step without text');for(const k of STEP_NEED[s.type]||[])if(s[k]==null)bad('step '+s.type+' without '+k)}QUESTS.push(q);return q}
 export const CHOICE={give:{t:'Ask for calm water',d:'You return his crown. The King nods, and the black tide pulls back from your ship.',r:'You earn the title "Friend of the Tide", and your ship leaves a soft blue glow in the water.'},keep:{t:'Ask for a crown of your own',d:'The King laughs, breaks his crown in half, and hands you the smaller piece.',r:'You earn the title "Tide King" and a drowned crown to wear.'}};

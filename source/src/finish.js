@@ -1,21 +1,24 @@
 // Finishing a man: who, where, with what; one state machine that always ends; the camera; and what the others see of it online.
 // The motion of both bodies is human_pair.js. main.js hands in the few things of the game this needs (C); nothing here is kept between two finishers but the last one used.
 import { clamp, lerp, smooth, damp, angDiff } from './util.js';
+import { makeStagger } from './stagger.js';
 const { sin, cos, PI, hypot, abs, max, min, atan2 } = Math;
 /** a captain drawn 1.38 times as big: only what still reaches him */
 const BIG = new Set(['runthrough', 'behead', 'flurry', 'bootpush', 'gutshot']);
 export function makeFinish(C) {
-  const { P, S, T, K, V } = C, R = Math.random, tmp = V(), F_ = { all: () => [...(C.HUM.FINISHERS || []), ...cutsNow()] };
+  const { P, S, T, K, V } = C, ST = makeStagger(C), R = Math.random, tmp = V(), F_ = { all: () => [...(C.HUM.FINISHERS || []), ...cutsNow()] };
   const cutsNow = () => { const A = C.arm(); return S.wep == 0 && C.CUTP[A.id] > .4 && T.gore > 0 ? C.HUM.cutFinishers || [] : [] };
   // ---------------------------------------------------------------- who, and which
   /** he looks at me */
   F_.facing = f => abs(angDiff(f.yaw, atan2(P.pos.x - f.pos.x, P.pos.z - f.pos.z))) <= 1.95;
-  F_.arms = fr => { const A = C.arm(), g = A.slot == 1; return C.HUM.finishersFor ? C.HUM.finishersFor(A.slot < 2 ? A.id : null, { gun: g ? A.id : null, stealth: P.crouch, front: fr, off: !!C.offArm() }) : C.HUM.FINISHERS || [] };
+  /** heavy steel brings a man to his knees: stagger.js */
+  F_.stagger = ST; F_.kneeling = ST.tick;
+  F_.arms = (fr, kneel = false) => { const A = C.arm(), g = A.slot == 1; return C.HUM.finishersFor ? C.HUM.finishersFor(A.slot < 2 ? A.id : null, { gun: g ? A.id : null, stealth: P.crouch, front: fr, kneel, off: !!C.offArm() }) : C.HUM.FINISHERS || [] };
   const big = f => (f.h.group.scale.x || 1) > 1.15;
-  const pool = f => { const fr = F_.facing(f) && !P.crouch, L = [...F_.arms(fr), ...(P.crouch ? [] : cutsNow())]; return big(f) ? L.filter(d => BIG.has(d.id)) : L };
+  const pool = f => { const fr = F_.facing(f) && !P.crouch, kn = fr && f.kn ? F_.arms(true, true) : []; if (kn.length) return kn; /* nothing of that kind for what he holds: the man is up again before it starts */const L = [...F_.arms(fr), ...(P.crouch ? [] : cutsNow())]; return big(f) ? L.filter(d => BIG.has(d.id)) : L };
   const free = () => !(P.fin || P.on === undefined || P.station || P.captive || P.swim || P.carry || P.leap || P.cl || P.zip || P.fun || S.hp <= 0 || P.ground === false);
   /** can this one be finished at all, wherever he stands */
-  const ripe = f => { if (f.on !== P.on || f.hp <= 0 || f.dn || f.ally || f.ctl || f.air || f.hop || f.sprawl > 0 || f.swim || f.yield || f.hexed || f.mate || f.rival || f.bm || f.h.sta) return false;
+  const ripe = f => { if (f.on !== P.on || f.hp <= 0 || f.dn || f.ally || f.ctl || f.air || f.hop || f.sprawl > 0 || f.swim || f.yield || f.hexed || f.mate || f.rival || f.bm || f.h.sta) return false; if (f.kn && !P.crouch && C.arm().slot < 2) return !!pool(f).length;
     if (f.boss && f.hp > f.max * .28) return false;
     if (F_.facing(f) && (P.crouch || f.civ || C.arm().slot > 1 || !(f.hp <= f.max * .25 || f.stun > .25 && f.hp <= f.max * .5) || !F_.arms(true).length)) return false; return true };
   F_.can = () => { if (!free()) return null; const L = [];
@@ -53,7 +56,7 @@ export function makeFinish(C) {
     // the first that has all the room it wants, else the one that wants least
     let d = null, sp = null; for (const q of L) { const s = spot(f, q); if (!s) continue; if (!sp || s.pen < sp.pen - .2) { sp = s; d = q } if (want || s.pen < .3) break }
     if (!sp) { blow(f); return }
-    P._lf = d.id; const vv = f.v > .3 ? [sin(f.yaw) * f.v, cos(f.yaw) * f.v] : null; Object.assign(f, { ctl: 'fin', out: true, dn: 1, wind: 0, v: 0, kx: 0, kz: 0, yield: false });
+    P._lf = d.id; if (f.kn && !d.kneel) ST.off(f); const vv = f.v > .3 ? [sin(f.yaw) * f.v, cos(f.yaw) * f.v] : null; Object.assign(f, { ctl: 'fin', out: true, dn: 1, wind: 0, v: 0, kx: 0, kz: 0, yield: false });
     P.crouch0 = P.crouch; P.block = false; P.hug = null; P.buf = P.dash = P.dashS = P.lunge = P.atkT = P.wvB = P.rip = P.ripT = 0; P.dashDir = undefined; P.vx = P.vy = P.vz = P.speed = 0; C.stopSwing();
     const run = C.HUM.startPair(C.cap, f.h, d.id, { at: sp, floor: (x, z, y) => C.floorOn(f.on, x, z, y + .35), floorAt: C.flOf(f.on), solid: C.soOf(f.on), off: d.off ? C.offArm() : null, gore: T.gore > 0, crouch: P.crouch, vv });
     P.fin = { f, d, c: run, run, on: P.on, a: sp.a, t: 0, el: 0, lmb: P.lmb, x: P.pos.x, z: P.pos.z, side: 1, az: 1.1 }; P.inv = max(P.inv || 0, .3); C.goreInit(); C.lose(f); aim(P.fin);
@@ -63,7 +66,7 @@ export function makeFinish(C) {
     const F = P.fin; if (!F) return; const { f, d, run } = F;
     // whatever else happens to him, this never outlives it
     if (S.hp <= 0 || P.on !== F.on || !C.foes.includes(f) && !run.killed || hypot(P.pos.x - F.x, P.pos.z - F.z) > .9 || F.el > (d.dur || 3) + 2.5) { F_.stop(); return }
-    F.el += dt; run.update(dt); F.t = run.t; P.inv = max(P.inv || 0, .3); P.vx = P.vy = P.vz = P.speed = 0;
+    F.el += dt; if (f.kn && run.phase === 'go') ST.pose(f, dt); run.update(dt); if (f.kn && run.phase !== 'go') ST.taken(f); F.t = run.t; P.inv = max(P.inv || 0, .3); P.vx = P.vy = P.vz = P.speed = 0;
     P.pos.set(run.A.x, run.A.y, run.A.z); P.body = run.A.yaw; F.x = P.pos.x; F.z = P.pos.z; f.pos.set(run.V.x, run.V.y, run.V.z); f.yaw = run.V.yaw; f.gy = f.pos.y; C.cap.group.rotation.x = 0; crowd(F, dt);
     for (const e of run.events) juice(e, f, C.cap, F.a, true);
     if (run.drops && !F.dr) { F.dr = 1; C.parts?.add(run.drops, { parent: C.parOf(f) || undefined }) }
@@ -75,7 +78,7 @@ export function makeFinish(C) {
   function end() { const F = P.fin; if (!F) return; const { f, run } = F; P.fin = null; const y = C.floorOn(P.on, P.pos.x, P.pos.z, P.pos.y + .3); if (y != null && abs(y - P.pos.y) < .6) P.pos.y = y; C.settle(); P.crouch = P.crouch0 && S.hp > 0; P.inv = .3; P.atkCd = max(0, min(P.atkCd || 0, .1)); P.drawT = max(P.drawT || 0, 4);
     f.ctl = null; if (F.k) { late(f); f.hp = min(f.hp, 0); f.dead = max(f.dead || 0, .6); f.fd = !(run.released || f.h.sta == 'die' || f.h.fall) } else { f.dn = 0; f.out = false; f.stun = max(f.stun || 0, .8); if (C.Net.on) C.Net.event('fn', [0, f.nk || 0], { near: 160 }) } }
   /** broken off from outside: he dies, is carried away, the man is gone */
-  F_.stop = () => { const F = P.fin; if (!F) return; const { f, run } = F, px = P.pos.x, py = P.pos.y, pz = P.pos.z; run.cancel(); const fell = run.released; end(); P.pos.set(px, py, pz); C.settle(1);
+  F_.stop = () => { const F = P.fin; if (!F) return; const { f, run } = F, px = P.pos.x, py = P.pos.y, pz = P.pos.z; if (f.kn) ST.off(f); run.cancel(); const fell = run.released; end(); P.pos.set(px, py, pz); C.settle(1);
     // struck dead already but still upright: he goes down by himself
     if (F.k && !fell) { f.fd = false; f.dn = 0; f.hp = 0; try { C.dieOf(f, { nx: sin(F.a), nz: cos(F.a), kind: 'stab' }) } catch (e) { console.error('fin', e) } } };
   /** the others give them room and wait their turn */
@@ -100,11 +103,11 @@ export function makeFinish(C) {
   const shows = [], wait = []; F_.shows = shows;
   /** he belongs to another captain's game and the word of his death is still on its way: he stays down here meanwhile */
   const late = f => { if (f.net && C.Net.on && !wait.some(w => w.f === f)) { f.ctl = 'fin'; wait.push({ f, t: 2.5 }) } };
-  F_.wire = () => { C.Net.hear('@fn', (q, id) => { if (!Array.isArray(q)) return; const r = C.remotes.get(id), f = q[1] && C.FS()?.get(String(q[1])); if (!f || !f.h) return; const old = shows.find(m => m.f === f);
+  F_.wire = () => { C.Net.hear('@fn', (q, id) => { if (!Array.isArray(q)) return; const r = C.remotes.get(id), f = q[1] && C.FS()?.get(String(q[1])); if (!f || !f.h) return; if (ST.heard(q, f)) return; const old = shows.find(m => m.f === f);
       if (!q[0]) { if (old && old.id === id && !old.k) drop(old, true); return }
       if (old || f.hp <= 0 || f.dn || f.ctl) return; const D = (C.HUM.FINISHERS || []).find(d => d.id === q[0]), n = q.slice(3, 6).map(Number); if (!D || n.some(x => !Number.isFinite(x))) return;
       const at = { a: n[0] / 1000, x: n[1] / 100, z: n[2] / 100 }; if (hypot(at.x - f.pos.x, at.z - f.pos.z) > 3.2) { at.x = f.pos.x - sin(at.a) * D.dist; at.z = f.pos.z - cos(at.a) * D.dist }
-      Object.assign(f, { ctl: 'fin', out: true, dn: 1, wind: 0, v: 0 }); const m = { id, r, f, D, a: at.a, t: 0, k: false, run: null, mine: !f.net }; const ok = r && !r.off && r.h.group.visible && r.h.group.parent === f.h.group.parent && !r.show && f.h.group.visible;
+      if (f.kn && !D.kneel) ST.off(f); else if (!f.kn && D.kneel) ST.down(f); Object.assign(f, { ctl: 'fin', out: true, dn: 1, wind: 0, v: 0 }); const m = { id, r, f, D, a: at.a, t: 0, k: false, run: null, mine: !f.net }; const ok = r && !r.off && r.h.group.visible && r.h.group.parent === f.h.group.parent && !r.show && f.h.group.visible;
       if (ok) try { m.off = D.off ? C.makeArm('flintlock') : null; m.run = C.HUM.startPair(r.h, f.h, D.id, { at, floor: (x, z, y) => C.floorOn(f.on, x, z, y + .35), floorAt: C.flOf(f.on), solid: C.soOf(f.on), off: m.off, gore: T.gore > 0, crouch: !!q[6] }); r.show = m; C.goreInit() } catch (e) { console.error('fn', e); m.run = null }
       shows.push(m) }) };
   function drop(m, free_) { const i = shows.indexOf(m); if (i >= 0) shows.splice(i, 1); if (m.r?.show === m) m.r.show = null; m.run?.cancel(); m.off?.group.removeFromParent(); const f = m.f; f.ctl = null; if (free_ && !m.k) { f.dn = 0; f.out = false; if (m.mine) f.stun = max(f.stun || 0, .8); return } f.hp = min(f.hp, 0); f.dead = max(f.dead || 0, .6); late(f); f.fd = !(m.run?.released || f.h.sta == 'die' || f.h.fall) }
@@ -112,7 +115,7 @@ export function makeFinish(C) {
   F_.showTick = dt => { for (const w of [...wait]) { const f = w.f; w.t -= dt; if (f.net && w.t > 0 && C.foes.includes(f)) { f.h.update(dt, { speed: 0, grounded: true, pose: f.fd ? 'finished' : 'dead', lookYaw: 0, lookPitch: 0 }); continue } wait.splice(wait.indexOf(w), 1); f.ctl = null; if (f.net && C.foes.includes(f)) { f.hp = 1; C.hitFoe(f, 400, { dot: 1 }) } }
     for (const m of [...shows]) { const { f, run, D } = m; m.t += dt; const gone = !C.remotes.has(m.id) || m.r?.off;
       if (gone && !m.k || !C.foes.includes(f)) { drop(m, true); continue } if (gone) { drop(m); continue }
-      if (run) { run.update(dt); f.pos.set(run.V.x, run.V.y, run.V.z); f.yaw = run.V.yaw; f.gy = f.pos.y; for (const e of run.events) juice(e, f, m.r.h, m.a, false); if (run.drops && !m.dr) { m.dr = 1; C.parts?.add(run.drops, { parent: C.parOf(f) || undefined }) } }
+      if (run) { if (f.kn && run.phase === 'go') ST.pose(f, dt); run.update(dt); if (f.kn && run.phase !== 'go') ST.taken(f); f.pos.set(run.V.x, run.V.y, run.V.z); f.yaw = run.V.yaw; f.gy = f.pos.y; for (const e of run.events) juice(e, f, m.r.h, m.a, false); if (run.drops && !m.dr) { m.dr = 1; C.parts?.add(run.drops, { parent: C.parOf(f) || undefined }) } }
       if (!m.k && (run ? run.killed : m.t > D.kill + .3)) { m.k = true; f.last = m.id; f.kd = 'stab'; f.hp = 0 /* he is mine: from here on everybody is told */ }
       if (run ? run.done : m.t > D.kill + .35) { if (!run) { f.ctl = null; f.dn = 0; f.hp = 0; try { C.dieOf(f, { nx: sin(m.a), nz: cos(m.a), kind: 'stab', by: f }) } catch (e) { } const i = shows.indexOf(m); shows.splice(i, 1); continue } drop(m) } } };
   return F_ }

@@ -19,6 +19,7 @@ export function glassSet(h,on,two=true){const g=h.glz;if(on&&!g){if(h.down||h.dr
 export function glassEnd(h){const g=h.glz;if(!g)return;h.glz=null;g.p.g.removeFromParent();h.inr?.kick(22)}
 /** after the arms, before the blending. s: lookYaw / lookPitch as in update() */
 export function glassStep(h,P,dt,s){const g=h.glz;if(!g)return;const K=kit(),{W,X,I,EP,fk}=K;
+  /* one hand, one thing at a time: first the weapon goes home */if(g.on&&g.k<=0&&(h.inHand||h.ds&&h.ds.s>=0&&h.ds.s<2.99)&&(g.w=(g.w||0)+dt)<.8)return;
   g.k=clamp(g.k+(g.on?dt/GLASS.up:-dt/GLASS.down),0,1);if(!g.on&&g.k<=0||h.down){glassEnd(h);return}
   const k=g.k,b=g.t=(g.t||0)+dt,reach=smooth(0,.20,k),lift=smooth(.22,.50,k),open=smooth(.42,.68,k),eye=smooth(.60,.98,k),still=1-.75*eye;g.tw+=((g.two?1:0)-g.tw)*(1-Math.exp(-9*dt));
   if(!g.out&&k>.19&&g.on||!g.out&&k>.19){g.out=true;h.hold('R',g.p.g);g.p.g.visible=true}if(g.out&&k<.16){g.out=false;g.p.g.visible=false;g.p.g.removeFromParent()}

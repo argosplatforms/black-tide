@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, clamp, lerp, sat, smooth ,kick} from './util.js';
 import { skyUniforms, skyColorGLSL } from './sky.js';
+import { pondsOf as PONDS } from './island_land.js';
 
 /* ================= waves: ONE table for CPU and GPU ================= */
 // dir offset (rad), wavelength, amp calm, amp storm, chop calm, chop storm
@@ -82,7 +83,7 @@ const FRAG=/*glsl*/`
 ${COMMON}
 varying vec2 vP;varying vec3 vW;varying float vH;varying float vDamp;varying vec2 vG;
 uniform sampler2D tR,tF;uniform vec3 uSunDir,uSunCol;uniform float uNight,uStorm,uTime,uAmpS;uniform vec2 uWindD;uniform float uRT,uST,uCalm,uSw;uniform sampler2D uGrab;uniform mat4 uPVP;uniform float uSSR;uniform vec4 uHull[6];uniform vec4 uHullD[6];
-uniform vec3 uDeep,uShal,uSand;
+uniform vec3 uDeep,uShal,uSand;uniform vec3 uPond[4];
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
@@ -140,6 +141,8 @@ void main(){
  vec3 sand=uSand*(E0+sunE*ly*ca*1.5*smoothstep(.05,.8,dpr));
  float tu=clamp(vH*uAmpS*.5+.5,0.,1.);
  vec3 scat=mix(uDeep,uShal,exp(-dpr*.115)*.80+.05+.10*patchy);
+ float still=1.;for(int i=0;i<4;i++)still=min(still,smoothstep(1.05,1.6,length(vW.xz-uPond[i].xy)/uPond[i].z));   /* ponds: no surf, brown peat water */
+ if(still<1.){sand*=mix(vec3(.62,.50,.28),vec3(1.),still);scat=mix(vec3(.050,.075,.030),scat,still);}
  vec3 body=sand*Tr+scat*E0*(1.-exp(-path*.30));
  /* light carried through the crests */
  float back=pow(max(dot(-V,normalize(vec3(L.x,L.y*.3,L.z))),0.),3.);
@@ -167,7 +170,7 @@ void main(){
  float sp=Fs*pdf/(4.*pow(H.y,4.)*max(NV,.12));sp*=smoothstep(-.02,.06,L.y);
  vec3 spec=sunE*min(sp,14.)*mix(1.,2.1,uNight);
  #if NUM_POINT_LIGHTS>0
- for(int i=0;i<NUM_POINT_LIGHTS;i++){vec3 lp=(vec4(pointLights[i].position,1.)*viewMatrix).xyz-(vec4(0.)*viewMatrix).xyz;lp+=cameraPosition-vW;float ld=length(lp);vec3 l=lp/ld;vec3 h=normalize(l+V);vec2 q=-h.xz/max(h.y,.05)-s;float v2=var*.6+.006;
+ for(int i=0;i<NUM_POINT_LIGHTS;i++){if(pointLights[i].color==vec3(0.))continue;vec3 lp=(vec4(pointLights[i].position,1.)*viewMatrix).xyz-(vec4(0.)*viewMatrix).xyz;lp+=cameraPosition-vW;float ld=length(lp);vec3 l=lp/ld;vec3 h=normalize(l+V);vec2 q=-h.xz/max(h.y,.05)-s;float v2=var*.6+.006;
   float at=1./max(ld*ld,1.);if(pointLights[i].distance>0.)at*=pow(clamp(1.-pow(ld/pointLights[i].distance,4.),0.,1.),2.);
   spec+=pointLights[i].color*at*(min(exp(-dot(q,q)/(2.*v2))/(6.28*v2)*(.03+.97*pow(1.-max(dot(V,h),0.),5.))/(4.*max(NV,.2)),6.)+.03*max(l.y,0.)*vec3(.2,.8,.8));}
  #endif
@@ -190,12 +193,12 @@ void main(){
  if(wk.r>.004){float wf=clamp(wk.r,0.,1.);float lw=lace*.62+texture(tF,vW.xz/2.6).r*.30+web*.2;fo=max(fo,smoothstep(1.-wf*1.12,1.28-wf*.95,lw)*min(wf*1.7,1.));}
  /* surf: lacy sheets that roll up the beach */
  float shf=0.;
- if(dep<4.5){float nz=texture(tF,vW.xz/31.).a-.5,n2=texture(tF,vW.xz/8.3+uTime*.01).a-.5;float d2=max(dep+nz*.8*smoothstep(0.,1.,dep)+n2*.16,0.);
+ if(dep<4.5&&still>0.){float nz=texture(tF,vW.xz/31.).a-.5,n2=texture(tF,vW.xz/8.3+uTime*.01).a-.5;float d2=max(dep+nz*.8*smoothstep(0.,1.,dep)+n2*.16,0.);
   float ph=pow(d2,.72)*.95+uST+nz*1.1;float fr=fract(ph);float line=smoothstep(.0,.07,fr)*exp(-fr*5.2);float seg=smoothstep(.38,.60,texture(tF,vW.xz/57.+floor(ph)*.37).a);
   float f1=line*seg*(1.-smoothstep(1.4,3.6,d2))*smoothstep(.02,.18,d2);
   float edge=1.-smoothstep(.0,.17+.10*sin(uSw+nz*4.),d2);
   float tr=smoothstep(.0,.9,fr)*(1.-smoothstep(.1,1.6,d2))*.42;
-  float a1=max(max(f1*1.15,edge),tr);shf=smoothstep(1.-a1*1.05,1.22-a1*.85,lace*.70+texture(tF,vW.xz/3.1).r*.45)*min(a1*1.8,1.);}
+  float a1=max(max(f1*1.15,edge),tr);shf=smoothstep(1.-a1*1.05,1.22-a1*.85,lace*.70+texture(tF,vW.xz/3.1).r*.45)*min(a1*1.8,1.)*still;}
  fo=clamp(max(fo,shf),0.,1.);
  float bub=texture(tF,vW.xz/1.35).b;float fN=clamp(dot(normalize(vec3(-s.x*1.6,1.,-s.y*1.6)),L),0.,1.);
  vec3 foamC=vec3(.86,.90,.90)*(sunE*(.08+.26*fN)+amb*.50)*(mix(.80,1.10,mix(.5,bub,1.-smoothstep(12.,60.,dist))));
@@ -289,7 +292,7 @@ export class Ocean{
     const dt=world&&world.depthTex||null;
     this.u={...THREE.UniformsUtils.merge([THREE.UniformsLib.lights]),...skyUniforms,uW:{value:uW},uV:{value:uV},uOrg:{value:new THREE.Vector2()},uCam:{value:new THREE.Vector2()},uSize:{value:world?world.size:1},uHasD:{value:dt?1:0},uDepth:{value:dt||this.foam},uWake:{value:this.wrt.texture},uWakeR:{value:this.uR},
       tR:{value:this.rip},tF:{value:this.foam},uAmpS:{value:1},uWindD:{value:new THREE.Vector2(0,1)},uRT:{value:0},uST:{value:0},uCalm:{value:0},uSw:{value:0},uGrab:{value:null},uPVP:{value:new THREE.Matrix4()},uSSR:{value:0},uHull:{value:hu},uHullD:{value:hd},
-      uDeep:{value:new THREE.Vector3(.0045,.066,.125)},uShal:{value:new THREE.Vector3(.012,.33,.37)},uSand:{value:new THREE.Vector3(.66,.58,.43)}};
+      uDeep:{value:new THREE.Vector3(.0045,.066,.125)},uShal:{value:new THREE.Vector3(.012,.33,.37)},uSand:{value:new THREE.Vector3(.66,.58,.43)},uPond:{value:Array.from({length:4},(_,i)=>new THREE.Vector3(...(PONDS(world)[i]||[0,9e5,1])))}};
     this.mat=new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,uniforms:this.u,lights:true,fog:false,transparent:true,depthWrite:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.ZeroFactor});
     this.mesh=seaMeshes(this.mat);this.mesh.name='ocean';this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=-50;scene.add(this.mesh);
   }

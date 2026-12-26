@@ -5,6 +5,7 @@ import { Batch } from './world_batch.js';
 import { TS } from './world_mats.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { heightMap } from './climb.js';
+import { registerLedge } from './ledge_registry.js';import { lanternPro as lantern } from './props_pro.js';
 const PI=Math.PI,V=(x,y,z)=>new THREE.Vector3(x,y,z),_q=new THREE.Quaternion(),_e=new THREE.Euler();
 const mat=(p=[0,0,0],r=[0,0,0],s=1)=>new THREE.Matrix4().compose(V(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)),typeof s==='object'?V(...s):V(s,s,s));
 /** box spanning coordinates, uv by position in metres/TS ; grain: axis the texture v runs along ('x','y','z') */
@@ -33,7 +34,7 @@ export class Kit{
   pitched(hx,hz,y,tn,{hip=false,th=false,ry=0,x=0,z=0}={}){return this._s({t:1,hx,hz,tn,hip,th,tag:th?'thatch':'tile'},x,y,z,ry)}
   hmap(g,M){if(!this.w.surf)return;const h=heightMap(g,this.M.clone().multiply(M||new THREE.Matrix4()));if(h){h.tag='rock';this.w.surf.push(h)}}
   /** hand hold from a to b; (nx,nz) k-local direction away from the wall */
-  ledge(a,b,nx,nz,kind='ledge'){const L=this.w.ledges;if(!L)return;const A=this.pt(...a),B=this.pt(...b),c=Math.cos(this.ry),s=Math.sin(this.ry);L.push({ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:nx*c+nz*s,nz:-nx*s+nz*c,kind})}
+  ledge(a,b,nx,nz,kind='ledge'){if(!this.w.ledges)return;const A=this.pt(...a),B=this.pt(...b),c=Math.cos(this.ry),s=Math.sin(this.ry);return registerLedge({kind,on:this.w,a:[A.x,A.y,A.z],b:[B.x,B.y,B.z],out:[nx*c+nz*s,-nx*s+nz*c]})}
   /** climbable strip whose outward normal is +z turned by ry; o: x1,z1,w1 (lean), to */
   face(x,z,y0,y1,w,ry=0,kind='stone',o={}){const L=this.w.faces;if(!L)return;const A=this.pt(x,y0,z),B=this.pt(o.x1??x,y1,o.z1??z),a=this.ry+ry,f={x:A.x,z:A.z,y0:A.y,y1:B.y,w,nx:Math.sin(a),nz:Math.cos(a),kind};if(o.x1!=null||o.z1!=null){f.x1=B.x;f.z1=B.z}if(o.w1)f.w1=o.w1;if(o.to){const t=this.pt(...o.to);f.to=[t.x,t.y,t.z]}L.push(f);return f}
   /** walkable line (beam, rope): the axis runs a..b */
@@ -117,10 +118,8 @@ export function sack(k,x,y,z,s=.35,c=0xc9b48a){const g=once('sk',()=>{const q=ne
 export function coil(k,x,y,z,r=.32,c=0xffffff){const g=once('co',()=>{const q=new THREE.TorusGeometry(1,.14,6,20);const u=q.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getY(i)*1,u.getX(i)*30);return q});for(let i=0;i<4;i++)k.add('rope',g,{p:[x+(k.R()-.5)*.03,y+.045+i*.075*(r/.32),z],r:[PI/2,0,k.R()*6],s:r*(1-.05*(i%2)),c});for(let i=0;i<2;i++)k.add('rope',g,{p:[x,y+.045,z],r:[PI/2,0,1],s:r*(.72-i*.28),c})}
 export function basket(k,x,y,z,r,cs,n=12){k.add('rope',once('bk',()=>{const q=new THREE.CylinderGeometry(1,.78,.62,12,2,true),u=q.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getY(i)*2,u.getX(i)*24);return q}),{p:[x,y+.31*r,z],s:r,c:0xd9b27a});k.add('rope',once('bt',()=>new THREE.TorusGeometry(1,.07,5,14)),{p:[x,y+.62*r,z],r:[PI/2,0,0],s:r,c:0xe0bd86});
   k.add('cloth',once('bd',()=>new THREE.CircleGeometry(.95,10)),{p:[x,y+.42*r,z],r:[-PI/2,0,0],s:r,c:0x3a2a18});const f=once('fr',()=>new THREE.IcosahedronGeometry(1,1));for(let i=0;i<n;i++){const a=i*2.4,q=Math.sqrt(i/n)*r*.78;k.add('cloth',f,{p:[x+Math.cos(a)*q,y+.62*r+(1-i/n)*r*.28,z+Math.sin(a)*q],s:r*.24,c:cs[i%cs.length]})}}
-export function lantern(k,x,y,z,s=1,i=1){for(const a of[0,1,2,3]){const c=Math.cos(a*PI/2+.785)*.085*s,d=Math.sin(a*PI/2+.785)*.085*s;k.rod('metal',[x+c,y-.13*s,z+d],[x+c*.8,y+.13*s,z+d*.8],.009*s,{seg:4,c:0x2a2726})}
-  k.add('metal',once('lc',()=>new THREE.ConeGeometry(.14,.11,8)),{p:[x,y+.18*s,z],s,c:0x2f2b29});k.add('metal',once('lb',()=>new THREE.CylinderGeometry(.12,.13,.035,8)),{p:[x,y-.14*s,z],s,c:0x2f2b29});k.add('metal',once('lr',()=>new THREE.TorusGeometry(.04,.008,4,8)),{p:[x,y+.26*s,z],s,c:0x2f2b29});
-  k.add('lamp',once('lg',()=>new THREE.CylinderGeometry(.062,.075,.22,8)),{p:[x,y,z],s,c:0xffa845});if(i)k.lamp(x,y,z,i)}
-export function lampPost(k,x,y,z,ry=0,i=1){k.at(x,y,z,ry,()=>{k.box('timber',.15,3.1,.15,0,1.45,0,{c:0x6b4d33});k.box('stone',.42,.4,.42,0,.05,0,{c:0xd8cdb8});k.box('timber',.09,.09,.85,0,2.85,.33,{c:0x6b4d33});k.rod('timber',[0,2.35,.06],[0,2.82,.5],.035,{seg:4,c:0x6b4d33});k.rod('metal',[0,2.82,.66],[0,2.68,.66],.01,{seg:4,c:0x222222});lantern(k,0,2.45,.66,1.15,i);k.round(0,0,.18,-.5,3)})}
+/* the lantern and the lamp post live in props_pro.js: one drawing for every street, dock and tavern */
+export { lanternPro as lantern, lampPostPro as lampPost } from './props_pro.js';
 export function rowboat(k,x,y,z,ry,{c=0xb98e60,trim=0x2f6a73,oars=true,tilt=0}={}){const L=4.4,nz=12,na=8,hw=t=>.80*Math.pow(Math.sin(PI*clamp(.10+t*.80,0,1)),.62)*(t>.93?1-(t-.93)*9:1),dp=t=>.02+.32*Math.pow(Math.abs(t-.45)*1.75,2.6),sh=t=>.62+.30*Math.pow(Math.abs(t-.45)*1.75,2);
   const mk=(off)=>{const P=[],U=[],I=[];for(let i=0;i<=nz;i++){const t=i/nz;for(let j=0;j<=na;j++){const a=j/na*2-1,q=Math.abs(a),w=Math.max(.012,hw(t)-off),X=Math.sign(a)*w*Math.pow(Math.sin(q*PI/2),.75),Y=lerp(dp(t)+off,sh(t),Math.pow(1-Math.cos(q*PI/2),.85));P.push(X,Y,(t-.5)*L);U.push((q*1.1)/1.8+.03,(t*L)/TS.planks);if(i&&j){const b=(i-1)*(na+1)+j-1;off?I.push(b,b+na+1,b+na+2,b,b+na+2,b+1):I.push(b,b+na+2,b+na+1,b,b+1,b+na+2)}}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g};
   k.at(x,y,z,ry,()=>{const M=mat([0,0,0],[0,0,tilt]),o0=k.M;k.M=o0.clone().multiply(M);k.add('planks',once('rb0',()=>mk(0)),{c});k.add('planks',once('rb1',()=>mk(.05)),{c});
@@ -135,7 +134,7 @@ export function netRack(k,x,y,z,ry,W=4){k.at(x,y,z,ry,()=>{for(const s of[-1,1])
   const g=new THREE.PlaneGeometry(W-.2,1.75,16,6),p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++){const X=p.getX(i),v=.5-p.getY(i)/1.75;p.setXYZ(i,X,2.1-v*(1.35+.35*Math.cos(X*2.1)),.05+.28*v*Math.sin(X*3.1)+v*v*.3);u.setXY(i,X*1.6,v*2.8)}g.computeVertexNormals();k.add('net',g);
   for(let i=0;i<8;i++)k.add('timber',once('fl',()=>new THREE.SphereGeometry(.06,6,5)),{p:[(i/7-.5)*(W-.4),2.03,.06],c:0xb8562f})})}
 /** curved striped awning: X width, projects +Z from y1 (z=0) down to y0 (z=D) with scalloped valance */
-export function awning(k,W,D,y1,y0,a,b){k.flat(0,D/2,W/2,D/2,y1-.07,y0-.03,'cloth');k.ledge([-W/2,y0,D],[W/2,y0,D],0,1,'eave');const nx=Math.round(W/.3),nz=5;for(let i=0;i<nx;i++){const c=new THREE.Color(i%2?a:b),P=[],U=[],N=[];const f=(x,t)=>[x,lerp(y1,y0,t)-.13*Math.sin(t*PI)*(.6+.4*Math.cos(x*4.2))-.05*Math.sin((x/W+.5)*PI),t*D];
+export function awning(k,W,D,y1,y0,a,b){k.flat(0,D/2,W/2,D/2,y1-.07,y0-.03,'cloth');k.ledge([-W/2,y0,D],[W/2,y0,D],0,1,'awning');const nx=Math.round(W/.3),nz=5;for(let i=0;i<nx;i++){const c=new THREE.Color(i%2?a:b),P=[],U=[],N=[];const f=(x,t)=>[x,lerp(y1,y0,t)-.13*Math.sin(t*PI)*(.6+.4*Math.cos(x*4.2))-.05*Math.sin((x/W+.5)*PI),t*D];
     const x0=-W/2+W*i/nx,x1=x0+W/nx;const q=(A,B,C,E)=>{P.push(...A,...B,...C,...A,...C,...E);U.push(0,0,.2,0,.2,.3,0,0,.2,.3,0,.3)};
     for(let j=0;j<nz;j++)q(f(x0,j/nz),f(x0,(j+1)/nz),f(x1,(j+1)/nz),f(x1,j/nz));const e0=f(x0,1),e1=f(x1,1);for(let j=0;j<4;j++){const s=j/4,e=(j+1)/4,d=t=>.17+.10*Math.sin(t*PI);const A=[lerp(x0,x1,s),lerp(e0[1],e1[1],s),D],B=[lerp(x0,x1,e),lerp(e0[1],e1[1],e),D];q(A,[A[0],A[1]-d(s),D+.02],[B[0],B[1]-d(e),D+.02],B)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();k.add('cloth',g,{c:c.getHex()})}}

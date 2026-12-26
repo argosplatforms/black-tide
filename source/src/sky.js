@@ -202,7 +202,8 @@ export class Sky{
   _finish(){this._blit(this.blurM,this.rC);const t=this.rA;this.rA=this.rB;this.rB=this.rC;this.rC=t;skyUniforms.uCloudA.value=this.rA.texture;skyUniforms.uCloudB.value=this.rB.texture;this.lowM.uniforms.t.value=this.rB.texture;this._blit(this.lowM,this.low);skyUniforms.uCloudLow.value=this.low.texture;this.slice=0}
   _bakeAll(){this._latch();this.raw.scissorTest=false;this.raw.scissor.set(0,0,this.raw.width,this.raw.height);this._blit(this.cloudM,this.raw);this._finish();skyUniforms.uCloudA.value=this.rB.texture;this._latch()}
   _latch(){const u=this.cloudM.uniforms;u.uL.value.copy(G.uSunDir.value);u.uT.value=this.wind;u.uStorm.value=this.storm}
-  lightning(dir){this.flashT=0;const u=skyUniforms.uFlashDir.value;if(dir)u.copy(dir).normalize();else{const a=Math.random()*6.28;u.set(Math.cos(a),.18,Math.sin(a)).normalize()}return u}
+  /** k: how bright, 1 = right overhead */
+  lightning(dir,k=1){this.flashT=0;this.flashK=k;const u=skyUniforms.uFlashDir.value;if(dir)u.copy(dir).normalize();else{const a=Math.random()*6.28;u.set(Math.cos(a),.18,Math.sin(a)).normalize()}return u}
   update(dt,day,storm,focus,camera){
     const u=skyUniforms,jump=Math.abs(day-this.day)>.004&&Math.abs(day-this.day)<.996||Math.abs(storm-this.storm)>.12;this.day=day;this.storm=storm;
     this.wind+=dt*lerp(14,42,storm);
@@ -226,7 +227,7 @@ export class Sky{
     u.uCloudAmb.value.copy(u.uSkyAmb.value).multiplyScalar(lerp(.80,.72,st)*lerp(1,.42,night)).lerp(_grey.copy(u.uSkyMid.value),.25);
     u.uCloudHaze.value=lerp(.72,.9,st);
     // lightning envelope
-    this.flashT+=dt;const f=this.flashT,fl=f<1.2?(Math.exp(-f*9)+.8*Math.exp(-Math.abs(f-.16)*26)+.45*Math.exp(-Math.abs(f-.34)*20))*(1-f/1.2):0;u.uFlash.value=fl*1.6;
+    this.flashT+=dt;const f=this.flashT,fl=f<1.2?(Math.exp(-f*9)+.8*Math.exp(-Math.abs(f-.16)*26)+.45*Math.exp(-Math.abs(f-.34)*20))*(1-f/1.2)*(this.flashK??1):0;u.uFlash.value=fl*1.6;
     // hemi
     this.hemi.color.copy(u.uSkyAmb.value);this.hemi.groundColor.copy(u.uSkyAmb.value).multiply(_grey.setRGB(.42,.46,.42,THREE.LinearSRGBColorSpace)).lerp(_grey.copy(_c).multiplyScalar(.12),.35);
     this.hemi.intensity=lerp(lerp(.75,1.6,night),1.15,st)+fl*2.2;

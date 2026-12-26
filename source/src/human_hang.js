@@ -101,7 +101,7 @@ const H0=h=>h.hH.loop!==undefined;
 /** weapon events: one callback for sound (h.onEv, see human_move.js) and one for the game (h.onWpn). k name, x number */
 export function wev(h,k,x=0){if(!h.onEv&&!h.onWpn)return;const id=h.arm?h.arm.id:'cutlass',v=weapon(id)?.heft??(h.arm?.gun==='long'?1.3:.6);h.onEv?.(k,1,v,x);h.onWpn?.(k,1,v,x)}
 /** grip shift at the start of a blow, whoosh as its steel gets fast (30 ms before each hit window). t0 -> t: this frame, first: the blow has only just begun */
-export function swingEv(h,c,t0,t,first){if(!h.onEv&&!h.onWpn||c.arc==='react'||c.arc==='parry')return;const two=!!c.hits;if(first)wev(h,'wWind',(two?c.hits[0]:c.hit)[0]);for(let i=0,n=two?c.hits.length:1;i<n;i++){const w=two?c.hits[i]:c.hit,a=w[0]-.03;if(t>=a&&(t0<a||first))wev(h,'wSwing',w[1]-w[0])}}
+export function swingEv(h,c,t0,t,first){if(!h.onEv&&!h.onWpn||c.arc==='react'||c.arc==='parry')return;const two=!!c.hits;if(first)wev(h,'wWind',(two?c.hits[0]:c.hit)[0]);for(let i=0,n=two?c.hits.length:1;i<n;i++){const w=two?c.hits[i]:c.hit,a=(!i&&c.snd||w[0])-.03;if(t>=a&&(t0<a||first))wev(h,'wSwing',w[1]-w[0])}}
 /** strokes of the relics that move steel or wood through the air */
 const STROKE={spearStab:.16,slam:.14,bonk:.12,staffBlast:.12};
 export function strokeEv(h,dt){const w=STROKE[h.atk];if(!w||!h.atkD||!h.onEv&&!h.onWpn)return;const t=h.atkT,t0=t-dt,a=h.atkD.hit[0]-.05;if(t0<=1e-6)wev(h,'wWind',h.atkD.hit[0]);if(t>=a&&t0<a)wev(h,'wSwing',w)}

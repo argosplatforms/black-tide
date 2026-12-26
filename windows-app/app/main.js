@@ -11,6 +11,9 @@ const HOST = new URL(SITE).host, SCHEME = new URL(SITE).protocol.slice(0, -1), W
 // the real graphics card, not the one built into the processor
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+if (process.platform === 'win32') app.commandLine.appendSwitch('use-angle', 'd3d11');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setAppUserModelId('com.blacktide.game');
 if (!app.requestSingleInstanceLock()) { app.quit(); return }
@@ -46,7 +49,7 @@ const TELL = `(()=>{if(document.getElementById('btUp'))return;const d=document.c
 
 function open() {
   win = new BrowserWindow({ width: 1600, height: 900, show: false, backgroundColor: '#0b0d10', title: 'BLACK TIDE', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: true, devTools: !app.isPackaged } });
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, devTools: !app.isPackaged } });
   win.maximize(); win.show();
   const w = win.webContents;
   w.on('will-prevent-unload', e => e.preventDefault());
@@ -57,16 +60,20 @@ function open() {
     if (i.key === 'F11' || (i.key === 'Enter' && i.alt)) { win.setFullScreen(!win.isFullScreen()); e.preventDefault() }
     else if (i.key === 'F5') { e.preventDefault(); w.loadURL(SITE + '/') }
   });
+  // the page says once which chip draws it; keep that, so a slow game can be explained
+  w.on('console-message', (e, _l, m) => { const t = String(e?.message ?? m ?? ''); if (t.startsWith('BLACK TIDE graphics:')) log(t) });
   w.on('render-process-gone', (_, d) => { log('page gone', d.reason); if (d.reason !== 'clean-exit') w.loadURL(SITE + '/') });
   // saves go to the disk every few seconds and when the window closes, not whenever Chromium feels like it
   const flush = () => { try { w.session.flushStorageData() } catch {} }, beat = setInterval(flush, 5000);
   win.on('close', flush); win.on('closed', () => { clearInterval(beat); win = null });
   w.loadURL(SITE + '/');
 }
+app.on('child-process-gone', (_, d) => { if (d.type === 'GPU') log('graphics process gone', d.reason) });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } });
 app.on('window-all-closed', () => app.quit());
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null); powerSaveBlocker.start('prevent-display-sleep');
+  { const g = app.getGPUFeatureStatus(); log('graphics features: webgl2', g.webgl2, 'compositing', g.gpu_compositing, 'raster', g.rasterization) }
   page = onDisk(); let next = null;
   let asked = Date.now();
   protocol.handle(SCHEME, async req => {

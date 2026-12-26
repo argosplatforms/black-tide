@@ -34,7 +34,21 @@ export class Fall{constructor(o,dir,rock,say){this.o=o;this.dir=dir<0?-1:1;this.
   pose(A,B){const o=this.o,d=this.dir,th=this.th+(this.hit?.022*this.sw*sin(this.t*1.35):0),cs=cos(th),sn=sin(th);let bx=0,by=o.brk;if(this.ph){const g=this.Dc-this.s;bx=d*o.cx-d*sn*g;by=o.cy-cs*g-this.dn}
     for(let k=0;k<2;k++){const M=k?B:A;if(!M)continue;_e.set(0,k?0:-d*o.spin*smooth(0,1.3,this.th),-d*th);_q.setFromEuler(_e);_p.set(bx,by,o.z);M.compose(_p,_q,_1).multiply(_t.makeTranslation(0,-o.brk,-o.z))}}}
 /** the yards, the boom and how full the cloth is: two springs, heavy enough to swing a touch past and come back */
-export class Trim{constructor(a){this.a=new Spr(a,5.2,.82);this.d=new Spr(1,4,1)}step(dt){const x=this.a.step(dt),y=this.d.step(dt);return x||y}}
+export class Trim{constructor(a){this.a=new Spr(a,5.2,.82);this.d=new Spr(1,4,1);this.l=a<0?-1:1;this.k=this.l}
+  /** the canvas always lies to one side: with the wind dead aft it stays where it was, and it swings through the middle only when she goes about */
+  step(dt){const x=this.a.step(dt),y=this.d.step(dt);let z=false;if(this.a.to>.03)this.l=1;else if(this.a.to<-.03)this.l=-1;if(this.k!==this.l){this.k=this.l>0?min(1,this.k+dt/.8):max(-1,this.k-dt/.8);z=true}return x||y||z}
+  snap(){this.l=this.a.x<-.03?-1:this.a.x>.03?1:this.l;this.k=this.l}
+  get lee(){return sin(this.k*PI/2)}}
+/** the yards can swing this far before they lie on the lee shrouds; what the game asks for (up to .85) is spread over it */
+export const BRACE=.54,braced=a=>clamp(a,-.85,.85)*BRACE/.85;
+/** how far cloth stands off the mast it hangs in front of, in the frame of the braced yards. G: half width between the foremost shrouds at the head and at the foot, their z, mast radius; H: radius and height of the top platform, how far ahead the stay runs at the head and how much more for each metre down (the belly folds round it). z0: mast axis.
+    The belly may go as far forward as it likes; backward it stops at the wood and at the lee shrouds, and lies against them. ship_sailcheck.js has the same in numbers */
+export const SAILG=/*glsl*/`attribute vec4 aG,aH;
+float grd(vec3 p,float D,float z0,float cell,float x,float v,float yh){if(aH.y<=0.)return max(D,-.03);float s=sin(uYaw),c=cos(uYaw),l=p.x*c-(p.z-z0)*s,d=p.x*s+(p.z-z0)*c,m=max(D,-.02-.3*x*x*4.*v*(1.-v)),h=cell*.5;
+ m=max(m,aG.w-.6*max(0.,abs(l)-aG.w-h)-d);
+ if(aG.x>0.){float e=s<0.?-1.:1.,X=mix(aG.x,aG.y,v),ls=e*X*c-aG.z*s,ds=X*abs(s)+aG.z*c+.18;m=max(m,ds-.9*max(0.,abs(l-ls)-h)-d);}
+ float k=clamp((aH.y+1.3-p.y)/.6,0.,1.)*step(aH.y-.6,p.y);if(k>0.)m=max(m,mix(m,aH.x+.06-.8*max(0.,abs(l)-aH.x*.5-h)-d,k));float zr=aH.z+aH.w*(yh-p.y);if(aH.z<90.)m=min(m,max(0.,max(zr*c-.12+.9*max(0.,abs(l+zr*s)-h),aG.w)-d));return m;}
+`;
 /** which side the boom and the jibs lie, -1..1: eases through the middle instead of flicking across */
 export const leeOf=a=>sin(clamp(a*5.2,-PI/2,PI/2));
 /** colours struck: the flag comes down its halyard and gathers, the white one goes up. k 0..1 -> {h gathered 0..1, w white 0..1} */

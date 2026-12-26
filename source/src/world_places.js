@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng, noise2, fbm, lerp, clamp, smooth, sat } from './util.js';
 import { caveU, TS } from './world_mats.js';
+import { sideD, SIDES } from './cave_sides.js';
 import { pbox, wall, windowIn, doorIn, roof, thatchRoof, barrel, crate, sack, coil, lantern, lampPost, rowboat, cannon, netRack, basket } from './world_kit.js';
 const PI=Math.PI,V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const segT=(x,z,s)=>{const dx=s[2]-s[0],dz=s[3]-s[1];return sat(((x-s[0])*dx+(z-s[1])*dz)/(dx*dx+dz*dz))};
@@ -27,7 +28,7 @@ function outer0(x,y,z){let d=99;for(let i=0;i<TOW.length;i++){const t=TOW[i],q=M
   if(x<-74)for(const a of ARCH)d=smin(d,cap3(x,y,z,a),4);return d}
 function cave0(x,y,z){let d=99;for(let i=0;i<TUN.length;i++){const s=TUN[i],t=segT(x,z,s),r=lerp(s[6],s[7],t),dx=x-lerp(s[0],s[2],t),dz=z-lerp(s[1],s[3],t),dy=(y-lerp(s[4],s[5],t)-r*.62)*.82;const q=Math.sqrt(dx*dx+dz*dz+dy*dy)-r;d=smin(d,q,2.5)}
   for(let i=0;i<CH.length;i++){const c=CH[i],a=(x-c.x)/c.rx,b=(y-c.y-c.ry*.36)/c.ry,e=(z-c.z)/c.rz;d=smin(d,(Math.sqrt(a*a+b*b+e*e)-1)*Math.min(c.rx,c.ry,c.rz),3.5)}
-  {const q=Math.hypot(x-HOLE[0]-Math.max(0,y-20)*.12,z-HOLE[1])-HOLE[2]-Math.max(0,y-26)*.22;d=smin(d,Math.max(q,18-y),4)}return d}
+  {const q=Math.hypot(x-HOLE[0]-Math.max(0,y-20)*.12,z-HOLE[1])-HOLE[2]-Math.max(0,y-26)*.22;d=smin(d,Math.max(q,18-y),4)}return Math.min(d,sideD(x,y,z))}
 const S={ox:-116,oy:-5,oz:-93,cs:1.35,nx:153,ny:40,nz:119,D:null,C:null,x:0,z:0};
 export function buildSDF(I){S.x=I.x;S.z=I.z;const{ox,oy,oz,cs,nx,ny,nz}=S,D=S.D=new Float32Array(nx*ny*nz),B=4,hd=B*cs*.87;const O=S.O=new Uint8Array(nx*ny*nz);
   for(let bk=0;bk<nz;bk+=B)for(let bj=0;bj<ny;bj+=B)for(let bi=0;bi<nx;bi+=B){const X=ox+(bi+1.5)*cs,Y=oy+(bj+1.5)*cs,Z=oz+(bk+1.5)*cs,o=outer0(X,Y,Z),c=o>16?99:cave0(X,Y,Z),s0=Math.max(o,-c),skip=o>hd+7||(o<-hd-7&&Math.abs(c)>hd+3.2);
@@ -177,6 +178,7 @@ export function makePlaces(C){const{k,M,world,R,heightAt,fire,logSeat,tent,hut,m
       lootAt(-6.6,F(-6.6,-14.5),-14.5,.3,0);
       {const x=-7,z=5,y=F(x,z);k.at(x,y,z,0,()=>fire(0,0,0));lt(x,y+1.6,z,20,0xff8a30,3.2);lt(3,17,-5,30,0x8fc0e8,3.0);lt(6,9,-9,18,0xcfe6ff,1.6);halo(x,y+.8,z,4.5,0x5a2a0a);for(const a of[.7,2.7,4.5])logSeat(x+Math.sin(a)*2.1,F(x+Math.sin(a)*2.1,z+Math.cos(a)*2.1),z+Math.cos(a)*2.1,a)}
       for(const[x,z,s,c]of[[17,8,1.5,0x57d6ff],[-14,-9,1.2,0x35e0c8],[20,-14,1.1,0x57d6ff],[2,-21,1.4,0x57d6ff],[13,12,.9,0x35e0c8]]){const a=Math.atan2(x-3,z+5),d=wallHit(3,-5,a,.8),X=3+Math.sin(a)*(d-.5),Z=-5+Math.cos(a)*(d-.5),y=F(X,Z);crystal(X,y,Z,s,c,9,{rx:-Math.cos(a)*.3,rz:Math.sin(a)*.3});lt(X-Math.sin(a)*1.4,y+1.6,Z-Math.cos(a)*1.4,17,c,1.6*s)}
+      for(const o of SIDES){const[x,y,z]=o.room;lt(x,y+2,z,15,o.glow,1.5);lt((x+o.lip[0])/2,y+1.8,(z+o.lip[1])/2,12,0xff9a48,1.2)} // side chambers (cave_sides.js)
       /* grotto */
       {const c=CH[1],[px,pz,pr]=POOL,py=2.72;const g=new THREE.CircleGeometry(pr+1.6,40);g.rotateX(-PI/2);k.add('pool',g,{p:[px,py,pz]});lt(px,py+1.0,pz,17,0x1fe8d8,3.0);lt(px-3,py+4,pz+2,18,0x22c8e0,1.6);halo(px,py+.4,pz,13,0x06302c);
         for(let i=0;i<10;i++){const a=i*.63+.2,d=wallHit(c.x,c.z,a,.7);if(d>15)continue;const X=c.x+Math.sin(a)*(d-.5),Z=c.z+Math.cos(a)*(d-.5),y=F(X,Z);if(i%3==0)crystal(X,Math.max(y,py-.3),Z,1.1+R()*.8,[0x35f0d8,0x57d6ff,0xb48aff][i%3|0],8,{rx:-Math.cos(a)*.35,rz:Math.sin(a)*.35});else shroom(X,Math.max(y,py-.2),Z,.8+R()*.6,i%2?0x4ff0c0:0x7fd8ff);lt(X-Math.sin(a)*1.4,y+1.5,Z-Math.cos(a)*1.4,10,0x35f0d8,.8)}

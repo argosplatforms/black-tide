@@ -1,5 +1,6 @@
 // Climbing + multi-level ground: hold queries (ledges, faces, beams), walkable surfaces, solid tests, wall hugging, vaults (agent WORLD)
 import { lerp, clamp, noise2 } from './util.js';
+import { registerLedge, LEDGES } from './ledge_registry.js';
 const KEY=(i,j)=>(i+2048)*4096+j+2048;
 /** cell bins over anything with an x/z extent; rebuilt lazily */
 class Bins{
@@ -8,7 +9,7 @@ class Bins{
   box(o,x0,x1,z0,z1){const S=this.S;for(let j=Math.floor(z0/S);j<=Math.floor(z1/S);j++)for(let i=Math.floor(x0/S);i<=Math.floor(x1/S);i++){const k=KEY(i,j);const l=this.m.get(k);l?l.push(o):this.m.set(k,[o])}}
   at(x,z){return this.m.get(KEY(Math.floor(x/this.S),Math.floor(z/this.S)))}
 }
-const EMPTY=[],_seen=new Set();
+const EMPTY=[],_seen=new Set();let stamp=0;const N_=[0,0,0],NB=[0,0,0],X_=[0,0,0],XB=[0,0,0];
 /**
  * Holds. All y are absolute (or ship-local for ship.climb).
  *  ledges {ax,ay,az,bx,by,bz,nx,nz,kind}      hand line, (nx,nz) points away from the wall
@@ -21,6 +22,8 @@ export class Climb{
     for(const l of this.ledges){l.t=0;L.box(l,Math.min(l.ax,l.bx)-e,Math.max(l.ax,l.bx)+e,Math.min(l.az,l.bz)-e,Math.max(l.az,l.bz)+e)}
     for(const f of this.faces){f.t=1;const r=Math.max(f.w,f.w1||0)/2,x1=f.x1??f.x,z1=f.z1??f.z;L.box(f,Math.min(f.x,x1)-r,Math.max(f.x,x1)+r,Math.min(f.z,z1)-r,Math.max(f.z,z1)+r)}
     for(const b of this.beams){const r=Math.max(b.r,.2)+.1;B.box(b,Math.min(b.a[0],b.b[0])-r,Math.max(b.a[0],b.b[0])+r,Math.min(b.a[2],b.b[2])-r,Math.max(b.a[2],b.b[2])+r)}}
+  /** one more hand line, without sorting all the others again. Called by registerLedge() */
+  addLedge(l){this.ledges.push(l);if(this.dirty||this.n<0)return l;l.t=0;const e=.15;this.L.box(l,Math.min(l.ax,l.bx)-e,Math.max(l.ax,l.bx)+e,Math.min(l.az,l.bz)-e,Math.max(l.az,l.bz)+e);this.n++;return l}
   /** visit every ledge/face whose cells lie within r */
   _each(x,z,r,fn){this._sync();this._each0(x,z,r,fn)}
   _each0(x,z,r,fn){const S=3;_seen.clear();for(let j=Math.floor((z-r)/S);j<=Math.floor((z+r)/S);j++)for(let i=Math.floor((x-r)/S);i<=Math.floor((x+r)/S);i++){const l=this.L.m.get(KEY(i,j));if(l)for(const o of l)if(!_seen.has(o)){_seen.add(o);fn(o)}}}
@@ -36,13 +39,13 @@ export class Climb{
    * opts: lo/hi = allowed hold height above the feet (default .75..2.75), want = favourite height (1.9), any = ignore facing.
    * -> {type,src:'ledge'|'face'|'surface'|'rock',ref,point,normal,top:{x,y,z}|null} | null ; hands go to point, body hangs .35 out along normal
    */
-  near(x,y,z,dir,r=1.1,opts={}){const lo=opts.lo??.75,hi=opts.hi??2.75,want=opts.want??1.9,fx=Math.sin(dir),fz=Math.cos(dir),p=[0,0,0],bp=[0,0,0];let b=null,bs=1e9;
-    this._each(x,z,r,o=>{if(opts.only&&o.kind!==opts.only)return;const f=o.nx*fx+o.nz*fz;if(!opts.any&&f>-.2)return;this._pt(o,x,y+want,z,p);const dy=p[1]-y;if(dy<lo||dy>hi)return;const dx=p[0]-x,dz=p[2]-z,d=Math.hypot(dx,dz);if(d>r||(!opts.any&&dx*fx+dz*fz<-.3))return;const s=d+Math.abs(dy-want)*.35+(1+f)*.35;if(s<bs){bs=s;b=o;bp[0]=p[0];bp[1]=p[1];bp[2]=p[2]}});
+  near(x,y,z,dir,r=1.1,opts=EMPTY){const lo=opts.lo??.75,hi=opts.hi??2.75,want=opts.want??1.9,only=opts.only,any=opts.any,fx=Math.sin(dir),fz=Math.cos(dir),p=N_,bp=NB,S=3;let b=null,bs=1e9;this._sync();stamp++;
+    for(let j=Math.floor((z-r)/S),j1=Math.floor((z+r)/S);j<=j1;j++)for(let i=Math.floor((x-r)/S),i1=Math.floor((x+r)/S);i<=i1;i++){const l=this.L.m.get(KEY(i,j));if(l)for(let k=0;k<l.length;k++){const o=l[k];if(o.q===stamp)continue;o.q=stamp;if(only&&o.kind!==only)continue;const f=o.nx*fx+o.nz*fz;if(!any&&f>-.2)continue;this._pt(o,x,y+want,z,p);const dy=p[1]-y;if(dy<lo||dy>hi)continue;const dx=p[0]-x,dz=p[2]-z,d=Math.hypot(dx,dz);if(d>r||(!any&&dx*fx+dz*fz<-.3))continue;const s=d+Math.abs(dy-want)*.35+(1+f)*.35;if(s<bs){bs=s;b=o;bp[0]=p[0];bp[1]=p[1];bp[2]=p[2]}}}
     if(b)return this._grab(b,bp);return opts.noProbe||!this.env?null:this.env.probe(x,y,z,dir,r,lo,hi)}
   /**
    * next hold while hanging on grab g. mx = -1..1 (screen left..right facing the wall), my = -1..1 (down..up).
    */
-  next(g,mx,my,reach=1.4){const n=g.normal,P=g.point,rx=n.z,rz=-n.x,l=Math.hypot(mx,my)||1,ux=mx/l,uy=my/l,tx=P.x+rx*ux*.75,ty=P.y+uy*1.15,tz=P.z+rz*ux*.75,p=[0,0,0],bp=[0,0,0];let b=null,bs=1e9;
+  next(g,mx,my,reach=1.4){const n=g.normal,P=g.point,rx=n.z,rz=-n.x,l=Math.hypot(mx,my)||1,ux=mx/l,uy=my/l,tx=P.x+rx*ux*.75,ty=P.y+uy*1.15,tz=P.z+rz*ux*.75,p=X_,bp=XB;let b=null,bs=1e9;
     this._each(P.x,P.z,reach,o=>{if(o.nx*n.x+o.nz*n.z<-.35)return;this._pt(o,tx,ty,tz,p);const dx=p[0]-P.x,dy=p[1]-P.y,dz=p[2]-P.z,s=dx*rx+dz*rz;if(Math.hypot(dx,dz)>reach||Math.abs(dy)>1.95)return;const pr=s*ux+dy*uy;if(pr<.16)return;const c=Math.hypot(p[0]-tx,p[1]-ty,p[2]-tz)+(Math.hypot(dx,dy,dz)-pr)*.8;if(c<bs){bs=c;b=o;bp[0]=p[0];bp[1]=p[1];bp[2]=p[2]}});
     // nothing within arm's reach above: a leap, straight up or nearly, as far as he can throw himself
     let far=0;if(!b&&uy>.5)far=1,this._each(P.x,P.z,1.3,o=>{if(o.nx*n.x+o.nz*n.z<.3)return;this._pt(o,P.x,P.y+2.3,P.z,p);const dx=p[0]-P.x,dy=p[1]-P.y,dz=p[2]-P.z,s=dx*rx+dz*rz,h=Math.hypot(dx,dz);if(dy<1.6||dy>2.85||h>1.25||s*ux<-.3)return;const c=Math.abs(dy-1.95)+h*1.2;if(c<bs){bs=c;b=o;bp[0]=p[0];bp[1]=p[1];bp[2]=p[2]}});
@@ -82,25 +85,34 @@ export function installSurfaces(world,W0,{heightAt,rockD}){
   /** can a person (r .34, 1.7 tall) stand here */
   world.standAt=(x,y,z,r=.3)=>{sync();const l=C.at(x,z);if(l)for(const c of l)if(y<(c.y1??999)-.25&&y+1.6>(c.y0??-99)&&inC(c,x,z,r))return false;for(let j=-1;j<2;j+=2)for(const q of[C.at(x+j*r,z),C.at(x,z+j*r)])if(q&&q!==l)for(const c of q)if(y<(c.y1??999)-.25&&y+1.6>(c.y0??-99)&&inC(c,x,z,r))return false;return !rockAt(x,y+.8,z)&&!rockAt(x,y+1.55,z)};
   const grabS=(x,y,z,fx,fz,ty,tx,tz,src,kind)=>({type:kind,src,ref:null,point:{x,y:Math.min(ty,y),z},normal:{x:-fx,y:0,z:-fz},top:{x:tx,y:ty,z:tz}});
+  /** the free edges of one built surface: crates, blocks, quays, floors without a rail, round towers. What has a wall on it or a floor beside it is no edge */
+  const known=new WeakSet();const edges=f=>{let n=0;const real=(x,y,z,nx,nz)=>floorAt(x+nx*.32,z+nz*.32,y-.05)<y-.42&&!solidAt(x+nx*.34,y-.25,z+nz*.34)&&!solidAt(x-nx*.25,y+.7,z-nz*.25);
+    const E=(a,b,nx,nz,kind)=>{let k=0;for(const t of[.2,.5,.8])if(real(lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t),nx,nz))k++;if(k>1&&Math.hypot(b[0]-a[0],b[2]-a[2])>.25){registerLedge({kind,on:climb,a,b,out:[nx,nz],auto:1}).of=f;n++}};
+    if(f.a&&f.b){/* a beam */if(f.sag||f.r<.07)return 0;const dx=f.b[0]-f.a[0],dz=f.b[2]-f.a[2],l=Math.hypot(dx,dz);if(l>.3)for(const s of[-1,1]){const nx=s*dz/l,nz=-s*dx/l,q=p=>[p[0]+nx*f.r,p[1]+f.r,p[2]+nz*f.r];registerLedge({kind:'beam',on:climb,a:q(f.a),b:q(f.b),out:[nx,nz],auto:1}).of=f;n++}return n}
+    const kind=f.tag==='tile'||f.tag==='thatch'?'roof':f.tag==='cloth'?'awning':'wall';
+    if(f.t===2){if(f.tn>1)return 0;const N=10;for(let i=0;i<N;i++){const a=i/N*6.2832,b=(i+1)/N*6.2832,m=(a+b)/2,q=a=>[f.x+Math.sin(a)*f.r,f.y,f.z+Math.cos(a)*f.r];E(q(a),q(b),Math.sin(m),Math.cos(m),kind)}return n}
+    if(!f.hx||f.t>0)return 0;const c=f.c??1,s=f.s??0,W=(lx,lz,y)=>[f.x+lx*c+lz*s,y,f.z-lx*s+lz*c],y2=f.y2??f.y;for(const k of[-1,1]){const y=k<0?f.y:y2;E(W(-f.hx,k*f.hz,y),W(f.hx,k*f.hz,y),k*s,k*c,kind);E(W(k*f.hx,-f.hz,f.y),W(k*f.hx,f.hz,y2),k*c,-k*s,kind)}return n};
   const env={floorAt,solidAt,
     /** no authored hold: feel for the edge of any surface (crates, walls, rocks), then for bare rock */
-    probe(x,y,z,dir,r,lo,hi){const g=this.feel(x,y,z,dir,r,lo,hi);if(!g||world.climbRock)return g;if(g.src==='rock')return null;/* a cliff you can only step onto, not scale */return g.type==='cliff'&&g.top.y-y>1.45?null:g},
-    feel(x,y,z,dir,r,lo,hi){const fx=Math.sin(dir),fz=Math.cos(dir);for(let d=.3;d<=r+.31;d+=.15){const X=x+fx*d,Z=z+fz*d,f=floorAt(X,Z,y+hi-.55);if(f>=y+lo&&f<=y+hi&&world.standAt(X+fx*.12,f,Z+fz*.12,.2)&&!solidAt(x,f+.9,z))return grabS(X-fx*.1,f,Z-fz*.1,fx,fz,f,X+fx*.15,Z+fz*.15,'surface',world.lastSurf==='rock'||world.lastSurf&&world.lastSurf.t===3||!world.lastSurf?'cliff':'edge')}
+    probe(x,y,z,dir,r,lo,hi){const g=this.feel(x,y,z,dir,r,lo,hi);if(!g||world.climbRock)return g;if(g.src==='rock')return null;/* a cliff you can only step onto, not scale */
+      if(g.type==='cliff'){if(g.top.y-y>1.45)return null;const n=g.normal,b=floorAt(g.point.x+n.x*.30,g.point.z+n.z*.30,y+.1);return b<g.top.y-.34?g:null/* a slope is no edge */}
+      // something built: its edges are entered in the registry the first time a hand feels for them, and only what is in there holds
+      const s=g.surf;if(!s||known.has(s))return null;known.add(s);if(!edges(s))return null;return climb.near(x,y,z,dir,r,{lo,hi,noProbe:1})},
+    feel(x,y,z,dir,r,lo,hi){const fx=Math.sin(dir),fz=Math.cos(dir);for(let d=.3;d<=r+.31;d+=.15){const X=x+fx*d,Z=z+fz*d,f=floorAt(X,Z,y+hi-.55);if(f>=y+lo&&f<=y+hi&&world.standAt(X+fx*.12,f,Z+fz*.12,.2)&&!solidAt(x,f+.9,z)){floorAt(X,Z,f+.02);const G=grabS(X-fx*.1,f,Z-fz*.1,fx,fz,f,X+fx*.15,Z+fz*.15,'surface',world.lastSurf==='rock'||world.lastSurf&&world.lastSurf.t===3||!world.lastSurf?'cliff':'edge');G.surf=G.type==='edge'?world.lastSurf:null;return G}}
       for(let d=.2;d<=r;d+=.12){const X=x+fx*d,Z=z+fz*d,h=y+1.6;if(!rockAt(X,h,Z))continue;const e=.35;let nx=0,nz=0;for(let i=0;i<8;i++){const a=i*.7854,s=Math.sin(a),c=Math.cos(a);if(!rockAt(X+s*e,h,Z+c*e)){nx+=s;nz+=c}}const n=Math.hypot(nx,nz);if(n<.5){nx=-fx;nz=-fz}else{nx/=n;nz/=n}return{type:'cliff',src:'rock',ref:null,point:{x:X-fx*.08,y:h,z:Z-fz*.08},normal:{x:nx,y:0,z:nz},top:null}}return null},
     rail(x,y,z,dir){sync();const fx=Math.sin(dir),fz=Math.cos(dir),hit=(X,Z)=>{const l=C.at(X,Z);let h=-9;if(l)for(const c of l)if((c.y0??-99)<y+.7&&(c.y1??99)>y+.4&&inC(c,X,Z))h=Math.max(h,c.y1??99);return h};
       for(let d=.2;d<=1.15;d+=.1){let X=x+fx*d,Z=z+fz*d,h=hit(X,Z);if(h<0&&h<y)continue;let mh=h,q=d;for(;q<d+1.35;q+=.1){const e=hit(x+fx*q,z+fz*q);if(e<y)break;mh=Math.max(mh,e)}const k=mh-y;if(k<.45||k>1.3)return null;const hop=q-d>.35;if(q>=d+1.3)return null;const lx=x+fx*(q+.4),lz=z+fz*(q+.4),f=floorAt(lx,lz,y+.2);if(!world.standAt(lx,f,lz,.22))return null;return{x:X,y:mh,z:Z,h:k,depth:q-d,nx:-fx,nz:-fz,land:{x:lx,y:f,z:lz},hop}}return null}};
   const climb=world.climb=new Climb({ledges:W0.ledges,faces:W0.faces,beams:W0.beams},env);
   /** Every roof can be caught by its edge. Most builders lay a hand line along the eaves, some forgot the gable ends or the whole roof: what is missing is added here, once, from the surface itself.
    *  Without it he hung on the string course or the window sill below and there was nothing above to reach for */
-  let en=0;const sync0=climb._sync.bind(climb);climb._sync=()=>{if(en<surf.length){const from=en;en=surf.length;sync0();const add=[],q=[0,0,0];
-      for(let i=from;i<surf.length;i++){const f=surf[i];if(f.on===false||f.t>1||f.t===0&&f.tag!=='tile'&&f.tag!=='thatch'||!f.hx||f.hz<.45||f.hx<.45)continue;
-        const W=(lx,lz,y)=>[f.x+lx*f.c+lz*f.s,y,f.z-lx*f.s+lz*f.c],E=(a,b,nx,nz)=>{const A=W(...a),B=W(...b);if(Math.hypot(B[0]-A[0],B[2]-A[2])>.6)add.push({ax:A[0],ay:A[1],az:A[2],bx:B[0],by:B[1],bz:B[2],nx:nx*f.c+nz*f.s,nz:-nx*f.s+nz*f.c,kind:'eave',auto:1})},e=.04;
+  let en=0,fn0=0;const roofs=new WeakSet(),sync0=climb._sync.bind(climb);climb._sync=()=>{const nf=world.floors.length;if(en>surf.length||fn0>nf){const all=new Set(surf);for(const f of world.floors)all.add(f);for(const b of W0.beams)all.add(b);const L=W0.ledges;let k=0;for(let i=0;i<L.length;i++)if(!L[i].of||all.has(L[i].of))L[k++]=L[i];L.length=k;climb.dirty=true;en=-1}fn0=nf;if(en!==surf.length){en=surf.length;sync0();const add=[],q=[0,0,0];
+      for(let i=0;i<surf.length;i++){const f=surf[i];if(roofs.has(f))continue;roofs.add(f);if(f.on===false||f.t>1||f.t===0&&f.tag!=='tile'&&f.tag!=='thatch'||!f.hx||f.hz<.45||f.hx<.45)continue;
+        const W=(lx,lz,y)=>[f.x+lx*f.c+lz*f.s,y,f.z-lx*f.s+lz*f.c],E=(a,b,nx,nz)=>{const A=W(...a),B=W(...b);if(Math.hypot(B[0]-A[0],B[2]-A[2])>.6)add.push({ax:A[0],ay:A[1],az:A[2],bx:B[0],by:B[1],bz:B[2],nx:nx*f.c+nz*f.s,nz:-nx*f.s+nz*f.c,of:f})},e=.04;
         if(f.t===1){for(const s of[-1,1])E([-f.hx+e,s*f.hz,f.y],[f.hx-e,s*f.hz,f.y],0,s);const rise=f.hz*f.tn,cp=f.cap&&f.cap<rise?f.cap:rise,zb=f.hz-cp/f.tn;for(const s of[-1,1])if(f.hip)E([s*f.hx,-f.hz+e,f.y],[s*f.hx,f.hz-e,f.y],s,0);else if(!f.th)for(const k of[-1,1])E([s*f.hx,k*f.hz,f.y+.02],[s*f.hx,k*Math.max(.05,zb),f.y+cp],s,0)}
         else{const Y=z=>lerp(f.y,f.y2,(z/f.hz+1)*.5);for(const s of[-1,1]){E([-f.hx+e,s*f.hz,Y(s*f.hz)],[f.hx-e,s*f.hz,Y(s*f.hz)],0,s);E([s*f.hx,-f.hz+e,Y(-f.hz)],[s*f.hx,f.hz-e,Y(f.hz)],s,0)}}}
       for(const l of add){let has=false,open=0;for(const t of[.25,.5,.75]){const x=lerp(l.ax,l.bx,t),y=lerp(l.ay,l.by,t),z=lerp(l.az,l.bz,t);climb._each0(x,z,.5,o=>{if(o.t===1||o.nx*l.nx+o.nz*l.nz<.7)return;climb._pt(o,x,y,z,q);if(Math.abs(q[1]-y)<.40&&Math.hypot(q[0]-x,q[2]-z)<.45)has=true});
           // room for him outside, and something to stand on inside
-          if(!solidAt(x+l.nx*.36,y-.6,z+l.nz*.36)&&!solidAt(x+l.nx*.36,y-1.3,z+l.nz*.36)&&y-heightAt(x,z)>1)open++}if(!has&&open>1)W0.ledges.push(l)}
-      climb.dirty=true}sync0()};
+          if(!solidAt(x+l.nx*.36,y-.6,z+l.nz*.36)&&!solidAt(x+l.nx*.36,y-1.3,z+l.nz*.36)&&y-heightAt(x,z)>1)open++}if(!has&&open>1)registerLedge({kind:'roof',on:climb,a:[l.ax,l.ay,l.az],b:[l.bx,l.by,l.bz],out:[l.nx,l.nz],auto:1}).of=l.of}}sync0()};
   /** nearest flat wall to put your back to: {x,z,nx,nz,ax,az,bx,bz,ca,cb,h}; a/b are the wall's ends (a = your left with your back to it), ca/cb true where that end is a real corner you can peek round */
   world.hugAt=(x,y,z,r=1.1)=>{sync();let b=null,bd=r;_seen.clear();for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const l=C.at(x+i*r,z+j*r);if(l)for(const c of l){if(_seen.has(c))continue;_seen.add(c);if(!c.hx||(c.y1??99)<y+1.45||(c.y0??-9)>y+.5)continue;const X=x-c.x,Z=z-c.z,lx=X*c._c-Z*c._s,lz=X*c._s+Z*c._c;
         for(let k=0;k<4;k++){const ax=k<2,s=k%2?1:-1,h=ax?c.hz:c.hx,o=(ax?lx:lz)*s-(ax?c.hx:c.hz),u=ax?lz:lx;if(h<.55||o<-.12||Math.abs(u)>h+.15)continue;const d=Math.max(0,o);if(d<bd){bd=d;b={c,ax,s,h,u:clamp(u,-h,h)}}}}}

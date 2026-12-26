@@ -1,7 +1,7 @@
 // The layer that makes everybody but the captain himself: which body he has, how he stands and walks (human_gait.js), how he fights (human_foe.js), how he lives (human_folk.js), and what his face does meanwhile.
 // human.js calls four small hooks; whoever has no .npc is not touched by any of this.
 import { sat, lerp, smooth, damp, clamp } from './util.js';
-import { kit, evalT, apply, STAND, VN } from './human_clips.js';
+import { kit, evalT, apply, STAND, VN } from './human_clips.js';import { edgeKeys, edgeVec } from './human_edge.js';
 import { archOf, build, gaitOn, bodyOn, armsOn, ARCH } from './human_gait.js';
 import { fight, quick, CLIPS, dropClip, startClip } from './human_foe.js';
 import { live, runProgram, setProgram, WD_, PROG } from './human_folk.js';
@@ -33,7 +33,7 @@ export function npcBody(h,P,t,dt,wm,atk,s){const n=h.npc,pw=h.pw,busy=max(pw.hel
   // now and then he shifts his feet on guard
   if(n.grd>.6&&!c){if((n.st=(n.st??1)-dt)<0){n.st=.7+h.r()*1.5;n.sh=n.sh>0?-.055:.055}}else n.sh=0;
   if(!on)return;P2||(P2=new (kit().scratch.constructor)());
-  if(c)evalT(c.T,n.ct,V);else{V.set(STAND);runProgram(h,V,n.pt+n.k,setH)}
+  if(c){if(c.er===undefined)c.up||/kick|pommel|grab|thrust|rite/.test(c.id)?c.er=null:edgeKeys(c);evalT(c.T,n.ct,V);edgeVec(V,c.er,n.ct)}else{V.set(STAND);runProgram(h,V,n.pt+n.k,setH)}
   const up=c?c.up:PROG[p].up,w=n.cw,lg=up?0:w*(1-smooth(.05,.7,wm));if(up){V[0]=V[2]=0;V[1]=-.014;V[3]=V[4]=V[5]=0}
   n.j=V[66];n.el=V[67];n.lh=V[30];n.rh=V[46]&&!(up&&c);apply(P2,V);if(!V[30])n.lh=0;
   if(lg>0){P.h.lerp(P2.h,lg);P.q[0].slerp(P2.q[0],lg);const T=h.fT,z=c&&c.fk?1:0;n.leg=z?lg:0;for(let i=0;i<2-z;i++){const o=i?18:12,F=T[i];F.x=lerp(F.x,V[o],lg);F.z=lerp(F.z,V[o+2]-.0,lg);F.y=lerp(F.y??.104,V[o+1],lg);F.p=lerp(F.p||0,V[o+3],lg);F.yaw=lerp(F.yaw,V[o+4],lg)}

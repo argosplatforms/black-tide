@@ -34,6 +34,8 @@ export const SHIP_PARTS={
  dressing:co('Dressing',I('none','None',0,1,null,'Clear lines and clean decks.'),I('bunting','Bunting',120,1,null,'Coloured flags from the mastheads.'),I('paper','Paper lanterns',260,3,null,'Strung the length of the deck for a party.'),I('trophies','Trophies',480,6,null,'Skulls on stakes and a shark\'s jaw on the bow.'))};
 export const SLOT_IDS=Object.keys(SHIP_PARTS);
 const IT={};for(const s of SLOT_IDS){IT[s]={};for(const i of SHIP_PARTS[s].items)IT[s][i.id]=i}
+/** one more piece, or one more slot (what: {name,kind}), for ship_addons.js. An item that is there already only gets a new shape */
+export function addPart(slot,item,build,what){if(!SHIP_PARTS[slot]){SHIP_PARTS[slot]={name:what.name,kind:what.kind,items:[]};SLOT_IDS.push(slot);IT[slot]={};BUILD[slot]={};SHAPED.push(slot)}if(!SHIP_PARTS[slot].items.includes(item))SHIP_PARTS[slot].items.push(item);IT[slot][item.id]=item;if(build)BUILD[slot][item.id]=build;if(what?.col)(PARTCOL[slot]??={})[item.id]=what.col}
 export const partItem=(slot,id)=>IT[slot]?.[id]||SHIP_PARTS[slot]?.items[0];
 /** a full, valid config */
 export const normParts=cfg=>{const o={};for(const s of SLOT_IDS)o[s]=partItem(s,cfg?.[s]).id;return o};

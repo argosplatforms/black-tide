@@ -269,22 +269,23 @@ export class Fx{
     im.count=this.dn;im.visible=this.dn>0;if(this.dn){im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;this.dk.needsUpdate=true}}
 
   // ---- rain: ripples (first NR instances, CPU-placed on the waves) + wrapped streak volume
-  _rain(){const NR=this.NR=260,NS=this.NS=2400,A=new Float32Array((NR+NS)*4);for(let i=NR;i<NR+NS;i++){A[i*4]=R();A[i*4+1]=R();A[i*4+2]=R();A[i*4+3]=R()}for(let i=0;i<NR;i++)A[i*4+3]=-R();
+  _rain(){const NR=this.NR=130,NS=this.NS=320,A=new Float32Array((NR+NS)*4);for(let i=NR;i<NR+NS;i++){A[i*4]=R();A[i*4+1]=R();A[i*4+2]=R();A[i*4+3]=R()}for(let i=0;i<NR;i++)A[i*4+3]=-R();
     const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,0,0,1,0,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);this.ra=new THREE.InstancedBufferAttribute(A,4).setUsage(THREE.DynamicDrawUsage);g.setAttribute('a',this.ra);
-    this.RU={uOff:{value:new THREE.Vector3()},uDir:{value:new THREE.Vector3(0,-1,0)},uK:{value:0},uC:{value:new THREE.Color()},uPx:{value:.001},uFogC:this.U.uFogC,uFogD:this.U.uFogD};
-    this.rainM=this._mesh(g,new THREE.ShaderMaterial({...this._pm,uniforms:this.RU,vertexShader:`attribute vec4 a;uniform vec3 uOff,uDir;uniform float uPx,uK;varying vec3 v;varying float vk;
+    /* a few slender streaks, all of them where he looks: the box hangs 8 m in front of the camera */
+    this.RU={uAt:{value:new THREE.Vector3()},uOff:{value:new THREE.Vector3()},uDir:{value:new THREE.Vector3(0,-1,0)},uK:{value:0},uC:{value:new THREE.Color()},uPx:{value:.001},uFogC:this.U.uFogC,uFogD:this.U.uFogD};
+    this.rainM=this._mesh(g,new THREE.ShaderMaterial({...this._pm,uniforms:this.RU,vertexShader:`attribute vec4 a;uniform vec3 uOff,uDir,uAt;uniform float uPx,uK;varying vec3 v;varying float vk;
 void main(){vec3 w;if(gl_InstanceID<${NR}){vk=1.;float g=a.w;vec3 c=a.xyz;float s=.035+.15*g;vec2 q=vec2(position.x,position.y*2.-1.);w=c+vec3(q.x*s,.02,q.y*s);v=vec3(q,g);vec4 m=viewMatrix*vec4(w,1.);m.xyz*=1.-min(.4,.12/max(-m.z,.1));gl_Position=projectionMatrix*m;return;}
- vk=0.;vec3 B=vec3(34.,22.,34.);vec3 r=a.xyz*B+uOff;vec3 p=mod(r-cameraPosition,B)-B*.5;float L=.42+.5*a.w;float d=length(p);
+ vk=0.;vec3 B=vec3(26.,15.,26.);vec3 r=a.xyz*B+uOff;vec3 p=mod(r-cameraPosition-uAt,B)-B*.5+uAt;float L=.55+.6*a.w;float d=length(p);
  vec3 V=normalize(p+1e-3);vec3 r2=normalize(cross(uDir,V));float wd=max(.0035,uPx*d*.55);float cov=.0035/wd;
- w=cameraPosition+p+uDir*L*(position.y-.5)+r2*position.x*wd;v=vec3(position.x,position.y,(.4+.6*cov)*smoothstep(1.,3.2,d)*(1.-smoothstep(11.,17.,d)));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+ w=cameraPosition+p+uDir*L*(position.y-.5)+r2*position.x*wd;v=vec3(position.x,position.y,(.4+.6*cov)*smoothstep(1.,3.2,d)*(1.-smoothstep(15.,21.,d)));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader:`uniform vec3 uC;uniform float uK;varying vec3 v;varying float vk;${COMMON}
-void main(){float a;if(vk>.5){float r=length(v.xy);a=smoothstep(.62,.8,r)*smoothstep(1.,.86,r)*(1.-v.z)+.9*smoothstep(.3,.0,r)*step(v.z,.3);a*=.55;}else{a=v.z*(1.-abs(v.x)*.6)*smoothstep(0.,.25,v.y)*smoothstep(1.,.6,v.y)*.42;}a*=uK;if(a<.004)discard;gl_FragColor=vec4(tm(uC)*a,a);}`}),21);this.rK=null;this.rk=0}
+void main(){float a;if(vk>.5){float r=length(v.xy);a=smoothstep(.62,.8,r)*smoothstep(1.,.86,r)*(1.-v.z)+.9*smoothstep(.3,.0,r)*step(v.z,.3);a*=.55;}else{a=v.z*(1.-abs(v.x)*.6)*smoothstep(0.,.25,v.y)*smoothstep(1.,.6,v.y)*.5;}a*=uK;if(a<.004)discard;gl_FragColor=vec4(tm(uC)*a,a);}`}),21);this.rK=null;this.rk=0}
   /** explicit rain amount from storm 0..1 (rain starts about .25). If never called, update()'s storm is used */
   rain(storm){this.rK=storm}
   _rainUp(dt,cam){const k=this.rk=lerp(this.rk,smooth(.25,.85,this.rK??this.storm),1-Math.exp(-dt*1.5));this.rainM.visible=k>.01;if(k<=.01)return;
-    const u=this.RU,sp=13+4*k;const wx=this.wx*1.1,wz=this.wz*1.1;_v.set(wx,-sp,wz);const o=u.uOff.value;o.x=(o.x+_v.x*dt)%34;o.y=(o.y+_v.y*dt)%22;o.z=(o.z+_v.z*dt)%34;u.uDir.value.copy(_v).normalize();u.uK.value=.45+.55*k;
+    const u=this.RU,sp=13+4*k;const wx=this.wx*1.1,wz=this.wz*1.1;_v.set(wx,-sp,wz);const o=u.uOff.value;o.x=(o.x+_v.x*dt)%26;o.y=(o.y+_v.y*dt)%15;o.z=(o.z+_v.z*dt)%26;u.uDir.value.copy(_v).normalize();u.uK.value=.45+.55*k;
     u.uC.value.copy(this.U.uAT.value).multiplyScalar(1.05).addScalar(.035);for(let i=0;i<4;i++){const f=this.U.uFl.value[i].w*.12;u.uC.value.r+=f;u.uC.value.g+=f*.6}u.uPx.value=2*Math.tan(cam.fov*.00872665)/540;
-    this.rainM.geometry.instanceCount=this.NR+(this.NS*k|0);const A=this.ra.array,cp=cam.position,e=cam.matrixWorld.elements,fx=-e[8],fz=-e[10],l=Math.hypot(fx,fz)||1;const act=this.NR*k;
+    this.rainM.geometry.instanceCount=this.NR+(this.NS*k|0);const A=this.ra.array,cp=cam.position,e=cam.matrixWorld.elements,fx=-e[8],fz=-e[10],l=Math.hypot(fx,fz)||1;u.uAt.value.set(fx/l*8,0,fz/l*8);const act=this.NR*k;
     for(let i=0;i<this.NR;i++){const j=i*4;A[j+3]+=dt*(2.6+(i%7)*.2);if(A[j+3]>1){if(i>act){A[j+3]=-1;A[j+1]=-999;continue}const q=Math.sqrt(R())*20+1.5,an=Math.atan2(fz/l,fx/l)+rr(-1,1),x=cp.x+Math.cos(an)*q,z=cp.z+Math.sin(an)*q;A[j]=x;A[j+2]=z;const g=this.groundAt?this.groundAt(x,z):null;A[j+1]=g??this.wave(x,z,this.t,this.storm);A[j+3]=0}}
     this.ra.clearUpdateRanges();this.ra.addUpdateRange(0,this.NR*4);this.ra.needsUpdate=true}
 

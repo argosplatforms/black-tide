@@ -242,3 +242,5 @@ export const BUILD={hull:hullUp,ram:ramUp,cannons:cannonUp,mortar:mortarUp,sails
 {/* everything above, and what came on top of it. The three caged lanterns replace their old shapes; the rest is laid over them */
   const{MORE}=menace(Q,wl,TF,TW,topY,tz),NEW={lanterns:['brass','crown','admiral']};for(const s in MORE)for(const i in MORE[s]){const a=BUILD[s][i],b=MORE[s][i];BUILD[s][i]=a&&!NEW[s]?.includes(i)?k=>{a(k);b(k)}:b}}
 export const MUZZLE=MZ;
+/** helpers for ship_addons.js */
+export const FIT={lampPost,lampA,sheath,strap,strip,stud,chain,loft,ring,at,M,V,TF,HF,IRN,BRS,SKULL,SKULLs,SKULLg};

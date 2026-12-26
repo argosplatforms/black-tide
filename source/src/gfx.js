@@ -27,6 +27,8 @@ gl_FragColor = vec4( outgoingLight, diffuseColor.a );
  gl_FragColor.a=smoothstep(1.,1.4,dot(outgoingLight,vec3(.2126,.7152,.0722)));
  #endif
 #endif`);
+/* ---- lamps. Every shader is built for all of them (see lampRig), but a point of the picture only pays for those that reach it: by day that is none, in a lit street one or two of seven */
+{const L=C.lights_fragment_begin,a=L.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) &&'),b=L.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) &&');if(a<0||b<a)throw new Error('gfx: lamps');C.lights_fragment_begin=L.slice(0,a)+L.slice(a,b).replace(/RE_Direct\( directLight,/g,'if ( directLight.visible ) RE_Direct( directLight,')+L.slice(b)}
 const el=new Float32Array(16),want=new THREE.Color();let flat=false;
 /** make a scene's fog feed the haze above */
 export function skyFog(fog){const own=THREE.Color.prototype.getRGB;fog.color.getRGB=function(t,cs){own.call(this,t,cs);t.elements=el;return t};return fog}

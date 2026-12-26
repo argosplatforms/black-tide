@@ -1,4 +1,4 @@
-# Playing Black Tide with friends
+# BLACK TIDE: playing with friends
 
 This folder is a tiny server. It does two jobs: it hands out the game page, and it passes messages between the players. Your friends need Chrome and a link. No accounts, no installs, nothing stored about them.
 

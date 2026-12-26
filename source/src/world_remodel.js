@@ -8,7 +8,7 @@ import { rope, planks, ladder, crates, ivy } from './world_routes.js';
 import { skull, candle } from './world_town.js';
 import { flatness } from './base.js';
 import { WOOD, shakeRoof, shack, deck, tower, ropeBridge, steps, cargoNet, banner, mast, bowl, clutter, hangSymbol, SYMBOL, pennant } from './world_build.js';
-import { arenas } from './world_ring.js';
+import { arenas } from './world_ring.js';import { centrepieces } from './props_pro.js';
 import { tradeFronts, townWays } from './world_trades.js';
 const PI=Math.PI,TAU=PI*2,Q=PI/2,memo={},once=(n,f)=>memo[n]??=f(),S=Math.sin,C=Math.cos;
 /** what every builder below works with */
@@ -189,4 +189,4 @@ const basketRow=k=>{for(let i=0;i<4;i++)k.add('rock',once('ttl',()=>new THREE.Sp
 /** ladders whose head sits under an eave or a rail: give them a place to step off */
 export function mendLadders(w){let n=0;const L=w.climb;for(const f of w.climbSrc.faces){if(f.to||f.kind=='rigging'||f.y1-f.y0<1.2)continue;const p=[f.x1??f.x,f.y1,f.z1??f.z];if(L.topOf(f,p))continue;let b=null;for(let d=.35;d<1.7&&!b;d+=.15)for(const e of[0,.35,-.35,.7,-.7]){const x=p[0]-f.nx*d+f.nz*e,z=p[2]-f.nz*d-f.nx*e,y=w.floorAt(x,z,p[1]+.45);if(y>p[1]-1.3&&y<p[1]+1&&w.standAt(x,y+.02,z,.2)){b=[x,y,z];break}}if(b){f.to=b;n++}}return n}
 export function remodel(CX,T,groups){const t0=performance.now(),w=CX.world;CX.groups=groups;w.surfDirty();const A=tools(CX,T);for(const n in ISLES){try{A.isle(n,ISLES[n])}catch(e){console.error('remodel',n,e);A.log.push(n+' ERR '+e.stack?.slice(0,300))}}
-  arenas(A);tradeFronts(A);w.surfDirty();w.mended=mendLadders(w);w.newMs=performance.now()-t0}
+  arenas(A);tradeFronts(A);w.surfDirty();centrepieces(A);w.surfDirty();w.mended=mendLadders(w);w.newMs=performance.now()-t0}

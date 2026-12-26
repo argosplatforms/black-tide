@@ -1,5 +1,5 @@
 // Every number worth tweaking lives here. main.js reads T.x live; the debug panel edits it; only differences from the defaults are saved.
-export const BUILD='2026-12-25e';
+export const BUILD='2026-12-26a';
 const D={
  Movement:{walk:[3.9,1,9,.1,'Walk speed'],sprint:[6.9,2,14,.1,'Sprint speed'],accel:[15,2,40,.5,'Acceleration'],turn:[13,3,30,.5,'Turn rate'],jump:[6.4,2,14,.1,'Jump power'],grav:[23,6,50,.5,'Fall gravity'],dodge:[9.5,4,20,.1,'Dodge speed'],swim:[2.8,.5,9,.1,'Swim speed'],carry:[2.5,.5,6,.1,'Carry speed'],crouch:[2.1,.5,5,.1,'Crouch speed']},
  Camera:{camDist:[3.6,1.5,12,.1,'Foot distance'],camUp:[1.6,.6,3,.05,'Foot height'],camSide:[.58,0,1.6,.02,'Shoulder offset'],fov:[64,40,100,1,'Field of view'],helmCam:[34,5,80,1,'Helm distance'],recenter:[2.6,0,12,.1,'Recentre delay (s)'],shake:[1,0,3,.05,'Shake']},
