@@ -45,7 +45,7 @@ async function ask(have, ms) {
 const TELL = `(()=>{if(document.getElementById('btUp'))return;const d=document.createElement('div');d.id='btUp';d.textContent='A new version is ready. Press F5 to load it.';d.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;padding:10px 18px;background:#14110dee;color:#f2e6c8;border:1px solid #b8935a;border-radius:4px;font:16px Georgia,serif;pointer-events:none';document.body.appendChild(d);setTimeout(()=>d.remove(),15000)})()`;
 
 function open() {
-  win = new BrowserWindow({ width: 1600, height: 900, show: false, backgroundColor: '#0b0d10', title: 'Black Tide', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
+  win = new BrowserWindow({ width: 1600, height: 900, show: false, backgroundColor: '#0b0d10', title: 'BLACK TIDE', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: true, devTools: !app.isPackaged } });
   win.maximize(); win.show();
   const w = win.webContents;

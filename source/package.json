@@ -1,0 +1,8 @@
+{
+ "name": "black-tide-source",
+ "private": true,
+ "version": "1.0.0",
+ "type": "module",
+ "scripts": { "build": "node build.mjs" },
+ "devDependencies": { "three": "0.188.0", "esbuild": "0.28.2", "@fontsource/im-fell-english": "5.3.1", "@fontsource/im-fell-english-sc": "5.3.1" }
+}

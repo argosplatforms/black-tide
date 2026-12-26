@@ -43,8 +43,9 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          Start-Process -Wait windows-app/dist/BlackTide-Setup.exe -ArgumentList '/S'
-          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Black Tide.exe' | Select-Object -First 1
+          # into a folder of its own choice, as a player would pick D:\Games
+          Start-Process -Wait windows-app/dist/BlackTide-Setup.exe -ArgumentList '/S','/D=C:\Games\Black Tide'
+          $exe = Get-ChildItem "C:/Games" -Recurse -Filter 'Black Tide.exe' | Select-Object -First 1
           if (-not $exe) { throw 'It did not install' }
           $p = Start-Process $exe.FullName -PassThru
           Start-Sleep 60

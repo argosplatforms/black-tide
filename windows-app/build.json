@@ -23,12 +23,19 @@
   "icon": "build/icon.ico"
  },
  "nsis": {
-  "oneClick": true,
+  "oneClick": false,
   "perMachine": false,
+  "allowElevation": true,
+  "allowToChangeInstallationDirectory": true,
   "createDesktopShortcut": "always",
   "createStartMenuShortcut": true,
   "runAfterFinish": true,
   "deleteAppDataOnUninstall": false,
+  "shortcutName": "Black Tide",
+  "installerIcon": "build/installerIcon.ico",
+  "uninstallerIcon": "build/installerIcon.ico",
+  "installerSidebar": "build/installerSidebar.bmp",
+  "uninstallerSidebar": "build/installerSidebar.bmp",
   "artifactName": "BlackTide-Setup.exe"
  }
 }
