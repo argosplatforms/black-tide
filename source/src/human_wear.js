@@ -9,7 +9,7 @@ import { EXT, extBind } from './human_wear_rig.js';
 import { Radial } from './human_mesh.js';
 export { SETS, SETINFO };
 /** catalogue: {id,slot,name,style,tier,tint} */
-const shop=({id,slot,name,style,tier,tint,pal,price,desc})=>({id,slot,name,style,tier,tint,color:pal[0],desc,...(price?{price:price/2}:{})});/* the shop asks twice this number */
+const shop=({id,slot,name,style,tier,tint,pal,price,desc,earn})=>({id,...(earn?{earn}:{}),slot,name,style,tier,tint,color:pal[0],desc,...(price?{price:price/2}:{})});/* the shop asks twice this number */
 export const WEAR=ITEMS.map(shop);
 const IT=new Map(ITEMS.map(i=>[i.id,i]));export const wearItem=id=>IT.get(id);onGear(i=>{IT.set(i.id,i);if(i.sell!==false)WEAR.push(shop(i))});
 /** one-off garments that never show up in the shop */

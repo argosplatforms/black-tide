@@ -49,6 +49,7 @@ function build(){const P=[],N=[],K=[],I=[];// K: part (0 skin 1 gum/mouth 2 toot
 const SV=`attribute vec3 aK;uniform float uPh,uAmp,uBend,uJaw,uArch;varying vec3 vL,vK;varying float vWy,vNy,vNz;
 vec3 sw(vec3 p){float j=uJaw;{float h=aK.z*j*.34;vec2 o=vec2(-.05,1.35),d=p.yz-o;float c=cos(h),s=sin(h);p.yz=o+vec2(d.x*c+d.y*s,d.y*c-d.x*s);}
  if(aK.y>0.){float h=-aK.y*j*.80*(1.);vec2 o=vec2(-.10,1.28),d=p.yz-o;float c=cos(h),s=sin(h);p.yz=o+vec2(d.x*c+d.y*s,d.y*c-d.x*s);}
+ /* the long fins bank into the turn and trim a little, the gills open and close */if(abs(p.x)>.5&&p.y<-.2&&p.z>-.2){float e=abs(p.x)-.45;p.y+=e*(-sign(p.x)*uBend*.55+.10*sin(uPh*.5+.8));}if(p.z>.75&&p.z<1.35&&abs(p.x)>.2&&abs(p.x)<.6)p.x*=1.+.022*max(0.,sin(uPh*.9))*sin((p.z-.8)*38.);
  float t=(2.66-p.z)/5.6,a=uAmp*(.035+.42*t*t),w=uPh-t*5.2;float cx=sin(w)*a+uBend*(t-.35)*(t-.35)*2.2*sign(t-.35),dz=(cos(w)*a*5.2-sin(w)*uAmp*.84*t)/5.6+uBend*4.4*abs(t-.35)*-1./5.6*-1.;float an=atan(dz);float c=cos(an),s=sin(an);p=vec3(cx+p.x*c,p.y,p.z+p.x*s);
  float q=t-.4;p.y-=uArch*q*q*2.6;return p;}`;
 function material(){const u={uPh:{value:0},uAmp:{value:1},uBend:{value:0},uJaw:{value:0},uArch:{value:0},uTimeS:G.uTime,uSeed:{value:0}};const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.34,metalness:0,envMapIntensity:.9});

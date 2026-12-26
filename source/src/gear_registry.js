@@ -16,7 +16,8 @@ const rules=c=>{const r={};if(!c)return r;for(const k in c){const v=c[k];if(k===
  *  build  draws the piece with the armourer's bench K (human_wear_kit); like: id of a piece to copy in other colours, no code needed
  *  parts  what the tailor sews underneath (human_dress): shirt vest coat sash belt pistols feet ...
  *  clip   {hat: cut the hair above this height, ears:0, beard:0, tail:0, hair:'none', hood:1 collars lie down, hands:'glove'|'sleeve', cloak:'full'|'half', bulk, thick, flare: how far the skirts push a cloak out}
- *  price  gold the shop asks (else by tier and slot); sell:false keeps it out of the shops */
+ *  price  gold the shop asks (else by tier and slot); sell:false keeps it out of the shops
+ *  earn   'where it comes from': shown at the outfitter, cannot be bought (quest gift: { gear:['id'] }) */
 export function registerGear(e){if(!e.id||!SLOTS.includes(e.slot))throw Error('gear '+e.id+': slot '+e.slot);if(BY.has(e.id))throw Error('gear '+e.id+' twice');const L=e.like&&BY.get(e.like);if(e.like&&(!L||L.slot!==e.slot))throw Error('gear '+e.id+' like '+e.like);
   const pal=e.pal||(L?L.pal.slice():[]);if(e.mat)for(const k in e.mat){if(CH[k]===undefined)throw Error('gear '+e.id+': colour '+k);pal[CH[k]]=e.mat[k]}
   const{mat,clip,like,set,...r}=e,o={...L,...r,...rules(clip),pal,style:set||e.style||'loose',tier:e.tier||1,name:e.name||e.id,tint:e.tint!==0&&e.tint!==false};BY.set(o.id,o);if(e.sell!==false)GEAR.push(o);for(const f of subG)f(o);return o}

@@ -10,6 +10,7 @@ A third-person pirate game in Three.js. One self-contained `game.html`, played o
 | `source/brand/` | crest, lettering, icons, and the scripts that draw them (`crest.py`, `word.py`) |
 | `source/build.mjs` | `cd source && npm install && npm run build` writes `game.html` (website and app, no debug menu) and `source/black-tide.html` (with debug menu) |
 | `game.html` | the built game. Never edit by hand |
+| `source/src/showcase.js` | debug only: F7 goes round every animal, statue and landmark, `]` `[` next and back, `\` quarter speed |
 | `server.js` | hands out the page, runs the shared world, `/download`, `/play`, `/health` |
 | `windows-app/`, `.github/workflows/windows-app.yml` | the app and its installer. Rebuilt only when these change |
 
@@ -155,12 +156,31 @@ registerShipAddon({ id:'temple', slot:'lanterns', name:'Temple lanterns', desc:'
 ```
 A piece that would hit a mast, yard, sail or bowsprit is left off and named in the console. `ship_sailcheck.js` keeps yards and sails out of the masts and rigging for every class: a new class gives its masts, yards and shrouds there.
 
-### Animals: `wildlife.js`
+### Animals: `wildlife.js`, `wildlife_rig.js`, `wildlife_shader.js`, `wildlife_detail.js`, `wildlife_looks.js`
 ```js
 registerAnimal({ id:'goat', body:'deer', move:'quad', biome:['plains'], herd:[3,5], size:[.9,1.1], speed:[1,8], alert:14, hp:30, graze:1.6 })
 HOMES['Skull Isle'].push(['goat', 4])
+LOOKS.goat = { skin:'fur', k:[cells per metre, depth, tint, blotches], mk:[blotch size, share with patches, share with white socks, spots], glow, lid }
 ```
-A kill calls `qEvent('hunt',{id})`. Bodies and gaits are in `wildlife_rig.js`.
+Bodies in `BODIES` (rig); feathers, claws, jaws, eyes in detail (`M.sk(z,angle)` gives a point on the skin: put things there, never at guessed numbers). Three weights from the same builder (`makeBody(f,0|1|2)`): below 25 m, 75 m, 140 m. All movement is in the vertex shader. A kill calls `qEvent('hunt',{id})`, a skin `qEvent('skin',{id,isl,clean})`.
+Fish, rays, turtles: `reef_life.js`.
+
+### Old stone: `relic.js`, `living_stone.js`
+```js
+relic(k,{ r:1.6, h:4, runes:[[x,y,z,ry,w,h]], eyes:[[x,y,z,size]], moss:[[x,y,z,size]], vines:[[x,y,z,length]], cracks:[[x0,y0,z0,x1,y1,z1]], roost:[[x,y,z]],
+  turn:{ at:[x,y,z], geo:monolithG({id,h,seed,mouth}), key:'cut', s:1, max:.7 } })      // a head that grinds round to look
+k.add('cut', figureG({ id, robe|coat, hood, crown, beard, hair, tricorn, arms:[[side,[elbow],[hand],[finger dir],[palm],curl]] }), { s: height/10 })
+```
+Called inside any builder; built at the end with dice of its own. Colour, moss and dirt are in the shape (`tint`): give no `c`.
+
+### Things left lying about: `poi_dress.js`
+One line in `THINGS`: `{ id, r, w, on:[kinds of landmark], build(k,R){} }`. Lies on the slope by itself, never on a path or a stand point, never solid.
+
+### A hunting job: `hunting.js`; its keeper's stall: `hunting_huts.js`
+```js
+job('h_x1','kate',['k1'],'Name',[says],[end],[skin('hare',3,'Skull Isle','what to do',{clean:1})],gold,{ gear:['id'], n:'..' })
+```
+Animals with names: `BEASTS`. Clothes that cannot be bought: `registerGear({..., earn:'where from'})`.
 
 ### Land, landmarks, centrepieces, secrets: `island_land.js`, `island_landmarks.js`, `props_pro.js`, `soul_lantern.js`, `cave_life.js`
 ```js

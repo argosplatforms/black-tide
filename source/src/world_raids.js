@@ -1,5 +1,6 @@
 // Raid islands, chest spots, richer small islands, reefs between them, the fog border and ways out of the water (agent ISLANDS)
 import * as THREE from 'three';
+import { relic, figureG, monolithG, mermaidG, plain } from './relic.js';
 import { ARENA } from './world_arenas.js';
 import { G, rng, noise2, lerp, clamp, smooth, sat } from './util.js';
 import { TS } from './world_mats.js';
@@ -288,7 +289,7 @@ serpent(X,I){const{k,g,R,T,chest,M,world,root}=X,p=I.pads[0],a=p[4]-I.face,s=Mat
     const f=k.pt(0,.66,-7.75+4+1.4);world.templeDoor={x:+f.x.toFixed(2),y:+f.y.toFixed(2),z:+f.z.toFixed(2),rot:X.rt(PI),mesh:d,isl:I.name,/** k 0 shut .. 1 sunk into the floor */open(t){on=sat(t);d.position.y=w0.y-2.86*on;d.visible=on<.999;col.y1=w0.y+2.8-2.95*on;col.y0=w0.y-3.5;d.updateMatrixWorld(true)},get k(){return on}};
     for(let z=8;z<44;z+=4)X.keep(0,z,2.6);
   // serpent heads up the processional way
-    for(let i=0;i<3;i++)for(const e of[-1,1]){const z=12+i*6.5,x=e*3.2,y=g(x,z);k.at(x,y,z,-e*.5,()=>{k.box('stone',1,.7,1,0,.1,0,{c:cc});X.rockTube(k,[[0,.3,0],[0,1.3,-.35],[0,2.1,-.1],[0,2.3,.5],[0,2.1,.95]],t=>.32+(t>.7?.12:0)-(t>.93?(t-.93)*4:0),{seed:i*2+e+30,seg:14,ring:8,c:0xaebfae});for(const b of[-1,1])k.add('glow',once('eye9',()=>new THREE.SphereGeometry(.06,8,6)),{p:[b*.28,2.4,.62],c:0xffb030});k.round(0,0,.6,-1,2.4)})}});
+    for(let i=0;i<3;i++)for(const e of[-1,1]){const z=12+i*6.5,x=e*3.2,y=g(x,z);k.at(x,y,z,-e*.5,()=>{k.box('stone',1,.7,1,0,.1,0,{c:cc});X.rockTube(k,[[0,.3,0],[0,1.3,-.35],[0,2.1,-.1],[0,2.3,.5],[0,2.1,.95]],t=>.32+(t>.7?.12:0)-(t>.93?(t-.93)*4:0),{seed:i*2+e+30,seg:14,ring:8,c:0xaebfae});for(const b of[-1,1])k.add('glow',once('eye9',()=>new THREE.SphereGeometry(.06,8,6)),{p:[b*.28,2.4,.62],c:0xffb030});k.round(0,0,.6,-1,2.4);relic(k,{id:'snake'+i+e,r:.85,h:2,wake:11,rub:5,fern:1,runes:[[0,.12,.506,0,.8,.34],[.506,.12,0,PI/2,.8,.34],[-.506,.12,0,-PI/2,.8,.34]],moss:[[.36,.45,.36,.12]],vines:[[.5,.45,.1,.6],[-.5,.45,-.2,.7]],roost:[[0,2.48,.35]]})})}});
   // sunken ball court on the west side
   k.at(-26,0,-8,.3,()=>{for(const e of[-1,1]){X.ruin(e*3.6,-6,e*3.6,6,1.9,{c:0xc2b89f,lo:.5});k.at(e*3.1,g(e*3.1,0)+1.7,0,0,()=>k.add('stone',once('hoop',()=>new THREE.TorusGeometry(.5,.12,8,20)),{p:[e*-.1,.3,0],c:0xd8cfba}))}for(let i=0;i<3;i++)k.box('stone',1.1-.2*i,.35,1.1-.2*i,0,g(0,-5)+.1+i*.3,-5,{c:0xcfc6b0});k.solid(0,-5,.5,.5,g(0,-5)-1,g(0,-5)+.9);chest(0,null,5,PI,1,'On the ball court, where the losers were buried')});X.keep(-26,-8,6.5);
   X.lookout(23,24,.3,7,{});chest(23,g(23,24)+7,23.6,.3,2,'In the bird-watch above the bay trees');X.chest(-12,null,-34,PI,1,'Under the great serpent’s neck, at the back of the island');X.sunk(-2.35,3,2,"Straight below the great serpent's jaw",60);X.sunk(.8,2.2,1,'Off the east beach, by the buoy',45);X.drift(-30,56);return{lush:.62}},

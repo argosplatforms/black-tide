@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BODIES, herdMesh, makeBody } from './wildlife_rig.js';import { LOOKS } from './wildlife_looks.js';
 import { G, clamp, lerp, sat, smooth, kick } from './util.js';
 let PM=null;
 /** the pictures of smoke and sparks: their shaders go to the driver early */
@@ -314,31 +315,18 @@ void main(){vec3 A=position.xyz,B=b.xyz;vec3 c=mix(A,B,s.y),d=normalize(B-A);vec
     this.arc.geometry.instanceCount=n;this.aa.needsUpdate=this.ab.needsUpdate=true}
 
   // ---- gulls
-  _gulls(){const N=this.GN=12,pos=[],col=[],idx=[];const W=[.96,.96,.94],GR=[.5,.55,.6],BK=[.05,.05,.06],YE=[.95,.62,.08];const v=(x,y,z,c)=>{pos.push(x,y,z);col.push(...c);return pos.length/3-1};
-    const ring=[[.30,.0,.012,.012],[.24,.006,.03,.03],[.18,.014,.048,.05],[.12,.01,.05,.05],[.03,0,.075,.072],[-.09,0,.078,.07],[-.2,.006,.045,.04],[-.3,.012,.018,.014]],SG=8;let prev=null;
-    ring.forEach(([z,y,rx,ry],k)=>{const r=[];for(let i=0;i<SG;i++){const a=i/SG*TAU;r.push(v(Math.cos(a)*rx,y+Math.sin(a)*ry,z,k<2?YE:Math.sin(a)>.5&&k>3?GR:W))}if(prev)for(let i=0;i<SG;i++){const j=(i+1)%SG;idx.push(prev[i],prev[j],r[i],prev[j],r[j],r[i])}prev=r});
-    {const a=v(-.03,.015,-.24,W),b=v(.03,.015,-.24,W),c=v(-.085,.012,-.43,W),d=v(.085,.012,-.43,W),e=v(0,.016,-.46,W);idx.push(a,b,e,a,e,c,b,d,e)}
-    const st=[[.05,.06,-.13,.02],[.16,.085,-.13,.034],[.30,.1,-.1,.03],[.44,.075,-.1,.022],[.56,.02,-.11,.014],[.66,-.055,-.125,.007],[.74,-.13,-.155,.002]];
-    for(const s of [1,-1]){let p=null;st.forEach(([x,le,te,h],k)=>{const c=k>4?BK:GR,cl=k>5?BK:k>4?GR:W,m=lerp(le,te,.35),r=[v(s*x,0,le,c),v(s*x,h,m,c),v(s*x,-.004,te,k>4?BK:W),v(s*x,0,le,cl),v(s*x,h-.012,m,cl),v(s*x,-.005,te,k>4?BK:W)];
-      if(p)for(const o of [0,3])for(const i of [0,1]){const a=p[o+i],b=p[o+i+1],c2=r[o+i],d=r[o+i+1];((s>0)===(o===0))?idx.push(a,b,c2,b,d,c2):idx.push(a,c2,b,b,c2,d)}p=r})}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
-    this.gf=new THREE.InstancedBufferAttribute(new Float32Array(N*2),2).setUsage(THREE.DynamicDrawUsage);g.setAttribute('f',this.gf);
-    const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.12});
-    m.onBeforeCompile=s=>{s.vertexShader='attribute vec2 f;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;float ax=abs(position.x),sg=sign(position.x);if(ax>.045){
-  float a1=.16+f.y*(sin(f.x)*.62+.08),a2=-.2+f.y*sin(f.x-1.15)*.75;float d=ax-.045,i1=min(d,.255),i2=max(d-.255,0.);float b=a1+a2;
-  vec2 q=vec2(.045+cos(a1)*i1+cos(b)*i2,sin(a1)*i1+sin(b)*i2);float an=d>.255?b:a1;transformed.x=sg*(q.x-sin(an)*position.y);transformed.y=q.y+cos(an)*position.y;
-  transformed.z-=i2*.12*(1.-f.y*cos(f.x)*.6);}else transformed.y+=-.03*f.y*sin(f.x);`)};
-    const im=this.gull=new THREE.InstancedMesh(g,m,N);im.frustumCulled=false;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.visible=false;this.scene.add(im);
-    this.gb=[];for(let i=0;i<N;i++)this.gb.push({a:R()*TAU,r:rr(9,34),h:rr(-5,9),sp:rr(6,9)*(i%5?1:-1),fl:R()*9,am:0,sd:R()*50,s:rr(1.05,1.3),px:0,py:0,pz:0,yaw:0,roll:0,init:0});this.gc=new THREE.Vector3(0,19,0);this.gFollow=true;this.gVis=1}
+  /* the gulls of wildlife_rig.js, the simple weight: wings that beat hard down and fold on the way up, tails that steer */
+  _gulls(){const N=this.GN=12,im=this.gull=herdMesh(makeBody(BODIES.gull,1),N,{...LOOKS.gull,far:1});im.castShadow=im.receiveShadow=false;im.count=N;im.visible=false;const c=new THREE.Color(1.15,1.15,1.15);for(let i=0;i<N;i++){im.setColorAt(i,c);im.A.setXYZW(i,0,0,0,0);im.B.setXYZW(i,R(),0,0,0);im.C.setXYZW(i,0,0,0,0)}this.scene.add(im);
+    this.gb=[];for(let i=0;i<N;i++)this.gb.push({a:R()*TAU,r:rr(9,34),h:rr(-5,9),sp:rr(6,9)*(i%5?1:-1),fl:R()*9,am:0,tl:0,sd:R()*50,s:rr(1.05,1.3),px:0,py:0,pz:0,yaw:0,roll:0,init:0});this.gc=new THREE.Vector3(0,19,0);this.gFollow=true;this.gVis=1}
   /** centre the flock (x,y,z) or call gulls(null) to let it follow the camera loosely */
   gulls(c){if(c){this.gFollow=false;this.gc.set(c.x,c.y||19,c.z)}else this.gFollow=true}
   _gullUp(dt,t,cam){this.gVis=lerp(this.gVis,sat(1-this.night*1.6)*sat(1.3-this.storm*1.6),1-Math.exp(-dt));const im=this.gull;im.visible=this.gVis>.04;if(!im.visible)return;const c=this.gc,k=1-Math.exp(-dt*.12);
     if(this.gFollow){const e=cam.matrixWorld.elements,l=Math.hypot(e[8],e[10])||1;const tx=cam.position.x-e[8]/l*38,tz=cam.position.z-e[10]/l*38;if(Math.hypot(c.x-tx,c.z-tz)>260){c.x=tx;c.z=tz}c.x+=(tx-c.x)*k;c.z+=(tz-c.z)*k;c.y=19}
     for(let i=0;i<this.GN;i++){const b=this.gb[i],rad=b.r*(1+.28*Math.sin(t*.13+b.sd));b.a+=b.sp/rad*dt;const x=c.x+Math.cos(b.a)*rad+Math.sin(t*.21+b.sd)*7,z=c.z+Math.sin(b.a)*rad*.8+Math.cos(t*.17+b.sd*2)*7,y=c.y+b.h+Math.sin(t*.35+b.sd)*2.6;
       if(b.init&&dt>0){const vx=(x-b.px)/dt,vz=(z-b.pz)/dt,vy=(y-b.py)/dt,yaw=Math.atan2(vx,vz);let d=(yaw-b.yaw)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;b.roll=lerp(b.roll,clamp(-d/dt*.75,-.75,.75),1-Math.exp(-dt*3));b.yaw=yaw;
-        const want=sat(vy*.9+.15+Math.sin(t*.45+b.sd*3)*.9);b.am=lerp(b.am,want,1-Math.exp(-dt*2.5));b.fl+=dt*(14+b.am*5);_e.set(-Math.atan2(vy,8)*.8,b.yaw,b.roll,'YXZ')}else{b.init=1;_e.set(0,b.yaw,0,'YXZ')}
-      b.px=x;b.py=y;b.pz=z;im.setMatrixAt(i,_m.compose(_v.set(x,y,z),_q.setFromEuler(_e),_s.setScalar(b.s*this.gVis)));this.gf.array[i*2]=b.fl%TAU;this.gf.array[i*2+1]=.07+.93*b.am}
-    im.instanceMatrix.needsUpdate=true;this.gf.needsUpdate=true}
+        const want=sat(vy*.9+.15+Math.sin(t*.45+b.sd*3)*.9);b.am=lerp(b.am,want,1-Math.exp(-dt*2.5));b.tl=lerp(b.tl,clamp(d/dt*.5,-1,1),1-Math.exp(-dt*3));b.fl+=dt*(2.2+b.am*1.1);_e.set(-Math.atan2(vy,8)*.8,b.yaw,b.roll,'YXZ')}else{b.init=1;_e.set(0,b.yaw,0,'YXZ')}
+      b.px=x;b.py=y;b.pz=z;im.setMatrixAt(i,_m.compose(_v.set(x,y,z),_q.setFromEuler(_e),_s.setScalar(b.s*this.gVis)));im.A.setXYZW(i,b.fl%1,.05+.95*b.am,0,.06);im.B.setY(i,.35*Math.sin(t*.6+b.sd*4));im.C.setX(i,b.tl)}
+    im.instanceMatrix.needsUpdate=im.A.needsUpdate=im.B.needsUpdate=im.C.needsUpdate=true}
 
   _light(){let sun=this._sun,he=this._hemi;if(!sun||!sun.parent){this._sun=sun=null;this.scene.traverse(o=>{if(o.isDirectionalLight&&(!this._sun||o.intensity>this._sun.intensity))this._sun=o;if(o.isHemisphereLight)this._hemi=o});sun=this._sun;he=this._hemi}
     const U=this.U;if(sun)U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity/Math.PI);else U.uSunC.value.copy(G.uSunCol.value);
